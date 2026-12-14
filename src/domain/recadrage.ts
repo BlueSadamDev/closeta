@@ -118,3 +118,9 @@ export function echelleAffichage(image: Dimensions, zone: Dimensions): number {
   if (!(image.largeur > 0) || !(image.hauteur > 0) || !(zone.largeur > 0) || !(zone.hauteur > 0)) return 0;
   return Math.min(zone.largeur / image.largeur, zone.hauteur / image.hauteur);
 }
+
+/** Vrai si la photo est déjà au format portrait 3:4 (à 1 % près) : rien à proposer pour le Vestiaire. */
+export function estPortrait34(image: Dimensions): boolean {
+  if (!(image.largeur > 0) || !(image.hauteur > 0)) return false;
+  return Math.abs(image.largeur / image.hauteur - RATIO_34) <= 0.01 * RATIO_34;
+}

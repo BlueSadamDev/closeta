@@ -5,6 +5,7 @@ import {
   articlesDuVestiaire,
   dateAchatLongue,
   dateAchatPourSaisie,
+  destinationDeDepart,
   etatDeDepart,
   lireDateAchat,
   moisAchat,
@@ -170,5 +171,14 @@ describe('ajout direct au Vestiaire', () => {
     ];
     expect(ids(trierVestiaire(vestiaire, 'achat'))).toEqual(['date', 'sans']);
     expect(ids(trierVestiaire(vestiaire, 'marque'))).toEqual(['date', 'sans']);
+  });
+});
+
+describe('destination de départ du formulaire d’ajout', () => {
+  it('suit l’onglet d’origine, la Wishlist par défaut', () => {
+    expect(destinationDeDepart('vestiaire')).toBe('vestiaire');
+    expect(destinationDeDepart('wishlist')).toBe('wishlist');
+    expect(destinationDeDepart(undefined)).toBe('wishlist');
+    expect(destinationDeDepart('autre')).toBe('wishlist');
   });
 });

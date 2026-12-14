@@ -618,6 +618,7 @@ Décisions validées par l'utilisateur le 14 décembre 2026 :
   - passage à la Wishlist : photo gardée telle quelle (habillée ou non).
 - Ajouter une photo depuis le formulaire suit la destination affichée au moment du toucher (guidée 3:4 pour le Vestiaire, recadrage libre pour la Wishlist).
 - Un choix de destination dans le formulaire est une règle de `src/domain/` (champs gardés, champs enregistrés), testée.
+- Fait le 14 décembre 2026 : `destinationDeDepart` (`src/domain/vestiaire.ts`) ; `validerBrouillon` reçoit la destination (date d'achat ni vérifiée ni enregistrée pour la Wishlist) ; `estPortrait34` (`src/domain/recadrage.ts`) ; champ « Ajouter à » avec « WISHLIST · VESTIAIRE » en tête du formulaire d'ajout ; ligne « Photo au format libre » et bouton « Recadrer en 3/4 » (image de boutique comprise, taille lue par le chargeur d'images) ; photo d'origine recadrée habillée à nouveau pour le Vestiaire ; destination changée → retour sur l'onglet choisi, sinon retour comme avant.
 
 ### Étape 3 — Brouillons
 
