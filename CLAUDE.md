@@ -99,7 +99,7 @@ Piste B · App et conformité :
 8. Confidentialité : `docs/CONFIDENTIALITE.md`, `docs/REGISTRE.md`, écran « Confidentialité », rappel sur les écrans photo. **Terminée, fusionnée via la PR #35** : `docs/CONFIDENTIALITE.md` et `docs/REGISTRE.md` (version 1, contact dpo@closeta.fr), écran « Confidentialité » dans Réglages, rappel « sans personne » sur les écrans photo, sauvegarde automatique d'Android désactivée ; décisions pour la piste A notées dans docs/SPEC.md (juridiction `eu`, liste blanche des paramètres, suppression à la révocation).
 
 Fin du lot :
-9. Production : vérifications complètes, relais en ligne, APK publié en release, test unique par l'utilisateur. Retours ajoutés le 25 novembre 2026 : recadrage au choix de la photo pour la Wishlist, « Modifier » en haut à droite de la fiche.
+9. Production : vérifications complètes, relais en ligne, APK publié en release, test unique par l'utilisateur. Retours ajoutés le 25 novembre 2026 : recadrage au choix de la photo pour la Wishlist, « Modifier » en haut à droite de la fiche. **Terminée, fusionnée via la PR #43** : correctif de confidentialité (PR #38 : liste blanche, effacement à la révocation, juridiction UE ; D1 et R2 recréés dans l'UE), retours d'usage (PR #42), relais remis en ligne, version 1.1.0, APK de production publié en release `v1.1.0` et testé par l'utilisateur.
 
 ## Lot 4b : Confort de saisie (ajouté le 25 novembre 2026, après le lot 4)
 Brouillons repris plus tard, choix Wishlist ou Vestiaire dans le formulaire d'ajout, recadrage d'une photo déjà enregistrée. Détail à écrire dans docs/SPEC.md avant le développement (voir docs/ROADMAP.md).
