@@ -604,6 +604,7 @@ Décisions validées par l'utilisateur le 14 décembre 2026 :
 - Image de la boutique pas encore copiée sur le téléphone (seulement son adresse) : elle est d'abord téléchargée ; si ça échoue, message et rien ne change. L'adresse de l'image (`image_source`) reste gardée.
 - La photo recadrée est rangée sous un nouveau nom (comme une photo remplacée), l'ancienne effacée après l'enregistrement.
 - Une photo habillée peut être recadrée ; elle n'est pas habillée à nouveau.
+- Fait le 14 décembre 2026 : calcul du cadre dans `src/domain/recadrage.ts` (testé), découpe dans `src/photo/recadrage.ts`, écran `src/components/Recadrage.tsx` (gestes de `react-native-gesture-handler`), téléchargement d'une image en ligne dans `src/relay/image.ts` ; réglages `recadrage.tailleMin` (120 px) et `recadrage.maxLibre` (1024 px). Choix du format affiché « LIBRE · PORTRAIT 3/4 » (la charte des textes demande une espace avant « : »).
 
 ### Étape 2 — Choix Wishlist ou Vestiaire dans le formulaire d'ajout
 

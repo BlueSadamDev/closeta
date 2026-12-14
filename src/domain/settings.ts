@@ -68,6 +68,11 @@ export const settings = {
     /** Temps maximal du détourage (le modèle de Google peut se télécharger au premier usage). */
     delaiMs: 30_000,
   },
+  /**
+   * Recadrage d'une photo déjà enregistrée (docs/SPEC.md, « Lot 4b », « Étape 1 ») : plus petit côté du cadre,
+   * en pixels de la photo ; plus grand côté d'une photo recadrée en format libre (comme les photos de la Wishlist).
+   */
+  recadrage: { tailleMin: 120, maxLibre: 1024 },
   /** Prise de vue guidée : marge entre le bord de l'aperçu et le cadre 3:4, en part de la largeur et de la hauteur. */
   cadreMarge: 0.06,
   /** Temps maximal d'attente de /identify (IA puis recherches Google enchaînées). */

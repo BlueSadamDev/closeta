@@ -12,6 +12,7 @@ import { Choix } from '@/components/Choix';
 import { Entete } from '@/components/Entete';
 import { PhotoArticle } from '@/components/PhotoArticle';
 import { PriseDeVue } from '@/components/PriseDeVue';
+import { Recadrage } from '@/components/Recadrage';
 import { RichText } from '@/components/RichText';
 import { enregistrerArticle, lireArticle } from '@/db/articles';
 import { lireParametreAlternative, preremplirDepuisAlternative } from '@/domain/alternatives';
@@ -27,7 +28,7 @@ import { extraire } from '@/relay/client';
 import { prendrePhoto, type Prise, type SourcePhoto } from '@/photo/prise';
 import { habiller } from '@/photo/habillage';
 import { choisirPourVestiaire } from '@/photo/vestiaire';
-import { copierImage, effacerFichier, rangerPhoto } from '@/relay/image';
+import { copierImage, effacerFichier, rangerPhoto, telechargerImage } from '@/relay/image';
 import { lireJeton } from '@/relay/jeton';
 import { colors, fonts, spacing, type } from '@/theme';
 
@@ -138,6 +139,10 @@ export default function Formulaire() {
   const [messagePhoto, setMessagePhoto] = useState<string | null>(null);
   // Vestiaire : prise de vue guidée 3:4 pour ajouter ou changer la photo.
   const [guidee, setGuidee] = useState(false);
+  // Recadrage (docs/SPEC.md, « Lot 4b », « Étape 1 ») : image de la boutique ou photo déjà enregistrée, recadrée.
+  // Ma photo (ou sa version habillée) recadrée remplace directement maPhoto (ou maPhotoHabillee).
+  const [imageRecadree, setImageRecadree] = useState<string | null>(null);
+  const [aRecadrer, setARecadrer] = useState<{ uri: string; appliquer: (uri: string) => void } | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -224,6 +229,24 @@ export default function Formulaire() {
     }
   };
 
+  /** Ouvre le recadrage sur la photo affichée ; une image seulement en ligne est d'abord téléchargée. */
+  const recadrer = async () => {
+    setMessagePhoto(null);
+    if (photoRetenue && (photoGardee === 'maPhoto' || !imageSource)) {
+      const habilleeRetenue = photoRetenue === maPhotoHabillee;
+      setARecadrer({ uri: photoRetenue, appliquer: habilleeRetenue ? setMaPhotoHabillee : setMaPhoto });
+      return;
+    }
+    const enLigne = existant ? (existant.imageLocale ? null : existant.imageSource) : imageSource;
+    let locale = imageRecadree ?? (existant ? existant.imageLocale : null);
+    if (!locale && enLigne) {
+      setMessagePhoto(texts.recadrage.chargement);
+      locale = await telechargerImage(enLigne);
+      setMessagePhoto(locale ? null : texts.recadrage.indisponible);
+    }
+    if (locale) setARecadrer({ uri: locale, appliquer: setImageRecadree });
+  };
+
   const enregistrer = async () => {
     const r = validerBrouillon(brouillon);
     if (!r.ok) {
@@ -238,13 +261,15 @@ export default function Formulaire() {
     const garderMaPhoto = !!photoRetenue && (photoGardee === 'maPhoto' || !imageSource);
     const source = garderMaPhoto ? null : imageSource;
     // Modification avec une nouvelle photo : rangée sous un nouveau nom, l'ancienne est effacée après l'enregistrement.
-    const remplacee = existant && photoRetenue ? await rangerPhoto(photoRetenue, `${existant.id}-${Date.now()}`) : null;
+    // Photo déjà enregistrée et recadrée : même chemin, l'adresse de l'image de la boutique est gardée.
+    const nouvellePhoto = photoRetenue ?? imageRecadree;
+    const remplacee = existant && nouvellePhoto ? await rangerPhoto(nouvellePhoto, `${existant.id}-${Date.now()}`) : null;
     const imageLocale = existant
       ? null
       : garderMaPhoto && photoRetenue
         ? await rangerPhoto(photoRetenue, nouvelId)
         : source
-          ? await copierImage(source, nouvelId)
+          ? ((imageRecadree ? await rangerPhoto(imageRecadree, nouvelId) : null) ?? (await copierImage(source, nouvelId)))
           : null;
     // Une alternative vient d'une page de boutique : même origine qu'un ajout par lien.
     const origine = photo ? 'photo' : lien || lieeA ? 'lien' : 'manuel';
@@ -258,7 +283,7 @@ export default function Formulaire() {
       ? {
           ...existant,
           ...r.champs,
-          ...(remplacee ? { imageLocale: remplacee, imageSource: null } : {}),
+          ...(remplacee ? { imageLocale: remplacee, imageSource: photoRetenue ? null : existant.imageSource } : {}),
           dateAchat,
           dateMaj: maintenant,
         }
@@ -340,7 +365,9 @@ export default function Formulaire() {
             apercu={
               photoRetenue && (photoGardee === 'maPhoto' || !imageSource)
                 ? { imageLocale: photoRetenue, imageSource: null }
-                : !existant && imageSource
+                : imageRecadree
+                  ? { imageLocale: imageRecadree, imageSource: null }
+                  : !existant && imageSource
                   ? { imageLocale: null, imageSource }
                   : existant && (existant.imageLocale || existant.imageSource)
                     ? { imageLocale: existant.imageLocale, imageSource: existant.imageSource }
@@ -358,6 +385,7 @@ export default function Formulaire() {
             choixOuvert={choixPhotoOuvert}
             onOuvrirChoix={() => setChoixPhotoOuvert(true)}
             onAjouter={ajouterPhoto}
+            onRecadrer={recadrer}
             message={messagePhoto}
           />
 
@@ -462,6 +490,19 @@ export default function Formulaire() {
         </ScrollView>
       </KeyboardAvoidingView>
 
+      {aRecadrer ? (
+        <Recadrage
+          key={aRecadrer.uri}
+          uri={aRecadrer.uri}
+          formatDepart={pourVestiaire ? '3:4' : 'libre'}
+          onFermer={() => setARecadrer(null)}
+          onRecadree={(uri) => {
+            aRecadrer.appliquer(uri);
+            setARecadrer(null);
+          }}
+        />
+      ) : null}
+
       {pourVestiaire ? (
         <PriseDeVue
           visible={guidee}
@@ -491,6 +532,7 @@ function BlocPhoto({
   choixOuvert,
   onOuvrirChoix,
   onAjouter,
+  onRecadrer,
   message,
 }: {
   apercu: { imageLocale: string | null; imageSource: string | null } | null;
@@ -503,6 +545,7 @@ function BlocPhoto({
   choixOuvert: boolean;
   onOuvrirChoix: () => void;
   onAjouter: (source: SourcePhoto) => void;
+  onRecadrer: () => void;
   message: string | null;
 }) {
   const f = texts.formulaire;
@@ -531,6 +574,7 @@ function BlocPhoto({
               onChange={choixHabillage.onChange}
             />
           ) : null}
+          {apercu ? <Bouton libelle={f.photo.recadrer} variante="secondaire" onPress={onRecadrer} /> : null}
           {apercu && !choixOuvert ? (
             <Bouton libelle={f.photo.changer} variante="secondaire" onPress={onOuvrirChoix} />
           ) : (

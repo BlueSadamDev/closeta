@@ -16,6 +16,7 @@ import { texts } from '@/domain/texts';
 import { bornerDeplacement, bornerZoom } from '@/domain/zoom';
 import { colors, spacing } from '@/theme';
 
+import { Bouton } from './Bouton';
 import { BoutonIcone } from './BoutonIcone';
 
 const { zoomMax, zoomDouble } = settings.photoPleinEcran;
@@ -25,7 +26,18 @@ const { zoomMax, zoomDouble } = settings.photoPleinEcran;
  * Pincer pour zoomer, glisser pour se déplacer, double toucher pour zoomer ou revenir ;
  * un toucher, la croix ou le retour Android referment.
  */
-export function PhotoPleinEcran({ uri, visible, onFermer }: { uri: string; visible: boolean; onFermer: () => void }) {
+export function PhotoPleinEcran({
+  uri,
+  visible,
+  onFermer,
+  onRecadrer,
+}: {
+  uri: string;
+  visible: boolean;
+  onFermer: () => void;
+  /** Bouton « Recadrer » en bas (docs/SPEC.md, « Lot 4b », « Étape 1 »). */
+  onRecadrer?: () => void;
+}) {
   return (
     <Modal visible={visible} onRequestClose={onFermer} animationType="fade" statusBarTranslucent navigationBarTranslucent>
       <GestureHandlerRootView style={styles.ecran}>
@@ -33,6 +45,11 @@ export function PhotoPleinEcran({ uri, visible, onFermer }: { uri: string; visib
         <SafeAreaView style={styles.haut} edges={['top']} pointerEvents="box-none">
           <BoutonIcone nom="fermer" libelle={texts.accessibilite.fermerPhoto} onPress={onFermer} />
         </SafeAreaView>
+        {onRecadrer ? (
+          <SafeAreaView style={styles.bas} edges={['bottom']} pointerEvents="box-none">
+            <Bouton libelle={texts.recadrage.titre} variante="secondaire" onPress={onRecadrer} />
+          </SafeAreaView>
+        ) : null}
       </GestureHandlerRootView>
     </Modal>
   );
@@ -109,4 +126,5 @@ function PhotoZoomable({ uri, onFermer }: { uri: string; onFermer: () => void })
 const styles = StyleSheet.create({
   ecran: { flex: 1, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center' },
   haut: { position: 'absolute', top: 0, right: 0, paddingHorizontal: spacing.screen / 3 },
+  bas: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: spacing.screen, backgroundColor: colors.paper },
 });

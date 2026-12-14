@@ -233,6 +233,7 @@ export const texts = {
       maPhoto: 'Ma photo',
       boutique: 'Celle de la boutique',
       changer: 'Changer la photo',
+      recadrer: 'Recadrer',
       /** Vestiaire : photo habillée (pièce détourée sur fond uni) ou photo d'origine. */
       habillee: 'Habillée',
       origine: 'D’origine',
@@ -467,6 +468,21 @@ export const texts = {
     lienEchec: 'Le document ne s’ouvre pas. *Vérifie ta connexion*.',
   },
 
+  /** Recadrage d'une photo déjà enregistrée (docs/SPEC.md, « Lot 4b », « Étape 1 »). */
+  recadrage: {
+    titre: 'Recadrer',
+    consigne: 'Glisse le cadre ou tire ses coins.',
+    format: 'Format',
+    formats: { libre: 'Libre', '3:4': 'Portrait 3/4' },
+    valider: 'Valider',
+    annuler: 'Annuler',
+    preparation: 'On prépare la photo…',
+    chargement: 'On charge l’image de la boutique…',
+    illisible: 'La photo n’a pas pu être ouverte. *Réessaie*.',
+    echec: 'La photo n’a pas pu être recadrée. *Réessaie*.',
+    indisponible: 'L’image de la boutique n’a pas pu être chargée. *Réessaie plus tard*.',
+  },
+
   accessibilite: {
     menu: 'Ouvrir le menu',
     fermerMenu: 'Fermer le menu',
@@ -484,6 +500,9 @@ export const texts = {
     agrandirPhoto: 'Agrandir la photo',
     photoAgrandie: 'Photo agrandie. Pince pour zoomer, touche pour fermer.',
     fermerPhoto: 'Fermer la photo',
+    fermerRecadrage: 'Fermer le recadrage',
+    cadre: 'Cadre du recadrage. Glisse pour le déplacer.',
+    coin: 'Coin du cadre. Tire pour l’agrandir ou le réduire.',
   },
 
   /** Lecteur de QR de configuration (Réglages). */
