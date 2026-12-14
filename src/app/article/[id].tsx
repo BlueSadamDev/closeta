@@ -12,6 +12,7 @@ import { Etiquette } from '@/components/Etiquette';
 import { Icone } from '@/components/Icone';
 import { PhotoArticle } from '@/components/PhotoArticle';
 import { PhotoPleinEcran } from '@/components/PhotoPleinEcran';
+import { Recadrage } from '@/components/Recadrage';
 import { RichText } from '@/components/RichText';
 import { enregistrerArticle, lireArticle, lireReleves, supprimerArticle } from '@/db/articles';
 import { appliquerLecture, aRelire, bandeauEpuise, disponibiliteAffichee, prixMinObserve, variationPrix } from '@/domain/actualisation';
@@ -23,7 +24,7 @@ import { settings } from '@/domain/settings';
 import { texts } from '@/domain/texts';
 import { dateAchatLongue } from '@/domain/vestiaire';
 import { extraire, lireQuotaRelais } from '@/relay/client';
-import { effacerImage } from '@/relay/image';
+import { effacerFichier, effacerImage, rangerPhoto, telechargerImage } from '@/relay/image';
 import { lireJeton } from '@/relay/jeton';
 import { colors, spacing, type } from '@/theme';
 
@@ -45,6 +46,8 @@ export default function Fiche() {
   const relectureTentee = useRef(false);
   // Photo agrandie en plein écran (toucher la photo de la fiche).
   const [photoAgrandie, setPhotoAgrandie] = useState(false);
+  // Recadrage de la photo (docs/SPEC.md, « Lot 4b », « Étape 1 ») : photo du téléphone à recadrer.
+  const [aRecadrer, setARecadrer] = useState<string | null>(null);
 
   /**
    * Relecture de la page boutique (docs/SPEC.md, lot 3, étape 3) : la fiche est déjà affichée, elle se met à jour ensuite.
@@ -160,6 +163,35 @@ export default function Fiche() {
     } catch {
       Alert.alert('', texts.fiche.lienIllisible.replace(/\*/g, ''));
     }
+  };
+
+  /** Recadrage depuis la photo agrandie ; une image seulement en ligne est d'abord téléchargée. */
+  const ouvrirRecadrage = async () => {
+    setPhotoAgrandie(false);
+    const locale = article.imageLocale ?? (article.imageSource ? await telechargerImage(article.imageSource) : null);
+    if (locale) setARecadrer(locale);
+    else Alert.alert('', texts.recadrage.indisponible.replace(/\*/g, ''));
+  };
+
+  /** Photo recadrée : rangée sous un nouveau nom, la pièce enregistrée tout de suite, l'ancienne photo effacée. */
+  const recadree = async (uri: string) => {
+    const frais = await lireArticle(db, article.id);
+    const rangee = frais ? await rangerPhoto(uri, `${article.id}-${Date.now()}`) : null;
+    if (!frais || !rangee) {
+      Alert.alert('', texts.recadrage.echec.replace(/\*/g, ''));
+      return;
+    }
+    const maj: Article = { ...frais, imageLocale: rangee, dateMaj: new Date().toISOString() };
+    try {
+      await enregistrerArticle(db, maj);
+    } catch {
+      effacerFichier(rangee);
+      Alert.alert('', texts.recadrage.echec.replace(/\*/g, ''));
+      return;
+    }
+    if (frais.imageLocale) effacerFichier(frais.imageLocale);
+    setARecadrer(null);
+    setArticle(maj);
   };
 
   const achete = article.statut === 'achete';
@@ -324,7 +356,18 @@ export default function Fiche() {
           <Bouton libelle={texts.fiche.supprimer} variante="danger" onPress={supprimer} />
         </View>
       </ScrollView>
-      {photo ? <PhotoPleinEcran uri={photo} visible={photoAgrandie} onFermer={() => setPhotoAgrandie(false)} /> : null}
+      {photo ? (
+        <PhotoPleinEcran uri={photo} visible={photoAgrandie} onFermer={() => setPhotoAgrandie(false)} onRecadrer={ouvrirRecadrage} />
+      ) : null}
+      {aRecadrer ? (
+        <Recadrage
+          key={aRecadrer}
+          uri={aRecadrer}
+          formatDepart={achete ? '3:4' : 'libre'}
+          onFermer={() => setARecadrer(null)}
+          onRecadree={recadree}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }

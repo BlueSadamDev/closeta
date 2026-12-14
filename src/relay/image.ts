@@ -71,3 +71,18 @@ export function effacerFichier(uri: string): void {
     // Photo déjà absente : rien à faire.
   }
 }
+
+/**
+ * Télécharge l'image d'une boutique dans le cache, pour la recadrer (docs/SPEC.md, « Lot 4b », « Étape 1 »).
+ * Renvoie son chemin, ou null si le téléchargement échoue ou prend trop de temps.
+ */
+export async function telechargerImage(source: string): Promise<string | null> {
+  try {
+    const destination = new File(Paths.cache, `recadrage-${Date.now()}`);
+    const delai = new Promise<null>((resoudre) => setTimeout(() => resoudre(null), settings.imageDownloadTimeoutMs));
+    const fichier = await Promise.race([File.downloadFileAsync(source, destination), delai]);
+    return fichier ? fichier.uri : null;
+  } catch {
+    return null;
+  }
+}

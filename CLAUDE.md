@@ -101,8 +101,12 @@ Piste B · App et conformité :
 Fin du lot :
 9. Production : vérifications complètes, relais en ligne, APK publié en release, test unique par l'utilisateur. Retours ajoutés le 25 novembre 2026 : recadrage au choix de la photo pour la Wishlist, « Modifier » en haut à droite de la fiche. **Terminée, fusionnée via la PR #43** : correctif de confidentialité (PR #38 : liste blanche, effacement à la révocation, juridiction UE ; D1 et R2 recréés dans l'UE), retours d'usage (PR #42), relais remis en ligne, version 1.1.0, APK de production publié en release `v1.1.0` et testé par l'utilisateur.
 
-## Lot 4b : Confort de saisie (ajouté le 25 novembre 2026, après le lot 4)
-Brouillons repris plus tard, choix Wishlist ou Vestiaire dans le formulaire d'ajout, recadrage d'une photo déjà enregistrée. Détail à écrire dans docs/SPEC.md avant le développement (voir docs/ROADMAP.md).
+## Découpage en étapes (lot 4b : Confort de saisie)
+Une étape = une branche, validée sur l'APK de développement ; **un seul APK de production testé**, à l'étape 4 (version 1.2.0, même exception de fusion qu'au lot 3). Une seule piste, étapes dans l'ordre (toutes touchent le formulaire). Aucune nouvelle dépendance ni permission, relais inchangé. Détail et décisions validées le 14 décembre 2026 : docs/SPEC.md, « Lot 4b — Confort de saisie ».
+1. Recadrage d'une photo déjà enregistrée : écran « Recadrer » (formats libre et 3:4), depuis le formulaire et la photo agrandie de la fiche ; la photo recadrée remplace l'ancienne.
+2. Choix « WISHLIST · VESTIAIRE » dans le formulaire d'ajout (tous les modes, partage Android compris) : onglet d'origine par défaut, champs gardés au changement, « Recadrer en 3:4 » en passant au Vestiaire.
+3. Brouillons : gardés au fil de la saisie, question en quittant, reprise dans la feuille d'ajout (10 au plus, 30 jours) ; migration 5 (table `brouillon`), absents de la sauvegarde `.closeta` (version 4 gardée), effacés par une restauration.
+4. Production : vérifications complètes, version 1.2.0, APK publié en release `v1.2.0`, test unique par l'utilisateur.
 
 ## Lots suivants
 Lots 4 à 7 (robustesse et catalogue partagé, bien tailler, plan d'achat, style) : voir [docs/ROADMAP.md](docs/ROADMAP.md). Chaque lot sera détaillé dans docs/SPEC.md avant son développement. Architecture, coûts et passage à plusieurs utilisateurs : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), à lire avant toute évolution du relais.
