@@ -581,3 +581,91 @@ Jamais : identifiant d'installation ou jeton dans le catalogue, lien entre une r
 ### Hors lot 4
 
 Comptes utilisateurs, synchronisation, partage de Wishlist, inscription libre (sans invitation), Play Store, modèle de financement, retrait de l'ancien jeton partagé, changement effectif de fournisseur de recherche.
+
+## Lot 4b — Confort de saisie
+
+Lot d'usage, ajouté le 25 novembre 2026 et détaillé le 14 décembre 2026. But : ne plus perdre une saisie commencée, choisir Wishlist ou Vestiaire au moment d'enregistrer, et corriger le cadrage d'une photo après coup. Aucun changement du relais. Une seule piste (les trois fonctions touchent le formulaire) : les étapes se suivent, dans une seule session. Chaque étape a sa branche et sa PR, validée sur l'APK de développement ; **un seul APK de production** est testé, à la dernière étape (version **1.2.0**), avec la même exception de fusion qu'aux lots 3 et 4.
+
+Décisions validées par l'utilisateur le 14 décembre 2026 :
+
+- **Brouillons** : plusieurs (10 au plus), effacés d'eux-mêmes après 30 jours sans modification ; proposés en haut de la feuille « Ajouter une pièce ».
+- **Fermeture** : brouillon gardé au fil de la saisie ; en quittant un ajout commencé, question « Garder le brouillon » ou « Effacer ». Seulement pour les ajouts (pas pour la modification d'une pièce). Brouillons absents du fichier `.closeta`.
+- **Destination** : par défaut l'onglet d'où l'on vient ; partage Android → Wishlist. Passage au Vestiaire : photo gardée, « Recadrer en 3:4 » proposé.
+- **Recadrage** : écran de ClosetA (aucune nouvelle dépendance), formats « Libre » et « 3:4 » ; la photo recadrée **remplace** l'ancienne (pas d'original gardé).
+
+### Étape 1 — Recadrage d'une photo déjà enregistrée
+
+- Nouvel écran « Recadrer » : la photo en entier, un cadre réglable (glisser les coins ou les bords, déplacer le cadre), choix du format « LIBRE · 3:4 » (3:4 par défaut pour une pièce du Vestiaire, libre pour la Wishlist), boutons « Valider » et « Annuler ».
+- Fait avec ce qui est déjà installé : `react-native-gesture-handler` et `react-native-reanimated` (gestes, comme la photo agrandie), `expo-image-manipulator` (découpe). Le calcul du cadre (bornes, format, taille minimale, passage de l'écran aux pixels de la photo) est dans `src/domain/` et testé.
+- Sortie : JPEG ; 3:4 → 1200 × 1600 px comme les photos du Vestiaire ; libre → taille de la découpe, plus grand côté borné par `settings` (photos de la Wishlist : 1024 px). Un cadre plus petit que la taille minimale (réglage) est refusé.
+- Accès :
+  - **Formulaire** (ajout et modification) : bouton « Recadrer » sous l'aperçu, à côté de « Changer la photo », pour la photo retenue (ma photo, version habillée ou image de la boutique) ;
+  - **Fiche** : bouton « Recadrer » dans la photo agrandie ; la photo recadrée est enregistrée tout de suite (date de mise à jour changée).
+- Image de la boutique pas encore copiée sur le téléphone (seulement son adresse) : elle est d'abord téléchargée ; si ça échoue, message et rien ne change. L'adresse de l'image (`image_source`) reste gardée.
+- La photo recadrée est rangée sous un nouveau nom (comme une photo remplacée), l'ancienne effacée après l'enregistrement.
+- Une photo habillée peut être recadrée ; elle n'est pas habillée à nouveau.
+
+### Étape 2 — Choix Wishlist ou Vestiaire dans le formulaire d'ajout
+
+- En tête du formulaire d'**ajout** (à la main, par lien, par photo, par partage Android, alternative) : choix « WISHLIST · VESTIAIRE ». Absent en modification (« Je l'ai acheté » et « Remettre dans la Wishlist » restent les moyens de changer de côté).
+- Par défaut : l'onglet d'où vient l'ajout ; partage Android → Wishlist ; alternative → Wishlist.
+- Champs selon la destination : Wishlist → « Prix » et « Priorité » ; Vestiaire → « Prix payé » et « Date d'achat » (facultatifs). En changeant de destination, rien n'est perdu : le prix devient le prix payé (et inversement), la priorité et la date d'achat sont gardées de côté ; seuls les champs de la destination choisie sont enregistrés.
+- Ce qui suit la destination à l'enregistrement (règles déjà en place) : statut `souhaite` ou `achete`, relevé de prix, disponibilité et prix le plus bas observé pour la Wishlist seulement ; retour sur l'onglet de la destination.
+- Photo :
+  - l'écran « Par photo » garde la destination de l'onglet (prise de vue guidée 3:4 et habillage pour le Vestiaire) ;
+  - passage au Vestiaire avec une photo qui n'est pas en 3:4 : la photo est gardée, ligne « Photo au format libre » avec « Recadrer en 3:4 » (écran de l'étape 1), puis habillage proposé comme pour la galerie ;
+  - passage à la Wishlist : photo gardée telle quelle (habillée ou non).
+- Ajouter une photo depuis le formulaire suit la destination affichée au moment du toucher (guidée 3:4 pour le Vestiaire, recadrage libre pour la Wishlist).
+- Un choix de destination dans le formulaire est une règle de `src/domain/` (champs gardés, champs enregistrés), testée.
+
+### Étape 3 — Brouillons
+
+- Un ajout commencé est gardé sur le téléphone **au fil de la saisie** (après chaque changement, avec un court délai), même si Android ferme l'app. Un ajout est « commencé » dès qu'il contient un lien, une photo ou un champ rempli.
+- En quittant un ajout commencé (croix, « Annuler », retour Android) : question « Garder le brouillon » ou « Effacer ». « Enregistrer » efface le brouillon.
+- Reprise : en haut de la feuille « Ajouter une pièce » (Wishlist et Vestiaire), section « BROUILLONS · N » : une ligne par brouillon, le plus récent d'abord (miniature si photo, nom ou nom du site, destination, « il y a 2 h »), avec « Effacer » (confirmation). Un toucher rouvre le formulaire tel qu'il a été laissé (destination, champs, photo et choix de photo, lien, message de lecture).
+- Ajout par lien fermé pendant la lecture de la page : le brouillon garde le lien, la page est relue à la reprise.
+- Ajout par photo : le brouillon commence au formulaire (l'écran des propositions n'est pas gardé).
+- Limites (dans `settings.ts`) : 10 brouillons au plus (au-delà, le plus ancien est effacé), effacés 30 jours après leur dernière modification (vérifié au démarrage).
+- Photos d'un brouillon copiées dans un dossier à part `brouillons/` du stockage de l'app (le cache peut être vidé par Android), effacées avec le brouillon ; rangées dans `images/` à l'enregistrement de la pièce.
+- Alternative dont la pièce d'origine a été supprimée entre-temps : reprise sans le lien « Alternative à ».
+- Pas de brouillon pour la modification d'une pièce existante.
+
+### Base du téléphone et sauvegarde
+
+- **Migration 5** (étape 3) : table `brouillon` :
+
+| Champ | Contenu |
+| --- | --- |
+| `id` | identifiant |
+| `cree_le`, `maj_le` | dates (ISO) |
+| `destination` | `wishlist` ou `vestiaire` |
+| `contenu` | JSON : champs saisis (des deux destinations), origine, lien et état de lecture, adresse de l'image de la boutique, noms des photos du brouillon et choix de photo, disponibilité et prix le plus bas lus, pièce d'origine d'une alternative |
+
+  Le contenu est lu par une fonction de `src/domain/` qui vérifie chaque champ (un brouillon illisible est ignoré puis effacé), testée sur données fictives.
+- Étapes 1 et 2 : aucune migration (la photo recadrée remplace le fichier ; la destination est le statut déjà existant).
+- **Sauvegarde `.closeta`** : inchangée, **version 4** gardée (le fichier ne contient pas les brouillons ; une sauvegarde de la 1.2.0 reste lisible par la 1.1.0). La règle « version = dernière migration » devient « version = dernier changement du contenu du fichier ». Une restauration (remplacement complet) **efface aussi les brouillons** et leurs photos.
+- Table `suppression` : pas concernée (les brouillons ne seront pas synchronisés).
+
+### Dépendances et permissions
+
+Aucune nouvelle dépendance, aucune nouvelle permission Android. Aucun changement du relais.
+
+### Étape 4 — Production
+
+Vérifications complètes (expo-doctor, lint, tsc, jest), version **1.2.0** dans `app.json` (et `versionCode` augmenté), APK de production publié en release `v1.2.0`, **test unique** par l'utilisateur ; le bandeau « Nouvelle version disponible » de la 1.1.0 doit l'annoncer.
+
+### Critères d'acceptation
+
+- [ ] Une photo de pièce et une image de boutique se recadrent depuis le formulaire et depuis la photo agrandie de la fiche ; la carte et la fiche montrent la photo recadrée
+- [ ] Le format 3:4 donne une photo 1200 × 1600 ; « Annuler » ne change rien
+- [ ] Le formulaire d'ajout propose « WISHLIST · VESTIAIRE », par défaut l'onglet d'origine (Wishlist pour un partage Android)
+- [ ] Changer de destination ne fait perdre aucun champ ; seuls les champs de la destination choisie sont enregistrés ; aucun relevé de prix pour le Vestiaire
+- [ ] Une pièce partagée depuis une boutique peut aller directement au Vestiaire
+- [ ] Un ajout commencé puis quitté (ou interrompu par la fermeture de l'app) est proposé dans la feuille d'ajout et se reprend à l'identique, photo comprise
+- [ ] « Effacer » supprime le brouillon et ses photos ; un brouillon de plus de 30 jours disparaît ; jamais plus de 10 brouillons
+- [ ] Une sauvegarde `.closeta` ne contient aucun brouillon ; une restauration les efface
+- [ ] Les tests des règles nouvelles (cadre, destination, lecture d'un brouillon, limites) sont verts
+
+### Hors lot 4b
+
+Brouillon d'une modification, brouillons synchronisés ou sauvegardés, retour à la photo d'origine après recadrage, rotation et retouche de la photo, habillage d'une photo de la Wishlist, partage d'une image (et non d'un lien) vers ClosetA.
