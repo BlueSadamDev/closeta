@@ -655,7 +655,7 @@ Aucune nouvelle dépendance, aucune nouvelle permission Android. Aucun changemen
 
 ### Étape 4 — Production
 
-Vérifications complètes (expo-doctor, lint, tsc, jest), version **1.2.0** dans `app.json` (et `versionCode` augmenté), APK de production publié en release `v1.2.0`, **test unique** par l'utilisateur ; le bandeau « Nouvelle version disponible » de la 1.1.0 doit l'annoncer.
+Vérifications complètes (expo-doctor, lint, tsc, jest), version **1.2.0** dans `app.json` (le `versionCode` d'Android est injecté par le workflow de production), APK de production publié en release `v1.2.0`, **test unique** par l'utilisateur ; le bandeau « Nouvelle version disponible » de la 1.1.0 doit l'annoncer.
 
 ### Critères d'acceptation
 
