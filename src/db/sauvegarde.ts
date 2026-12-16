@@ -31,11 +31,12 @@ export async function lireTout(db: BaseArticles): Promise<{ articles: Article[];
  * Remplace toutes les données du téléphone par celles d'une sauvegarde, d'un seul bloc :
  * si une écriture échoue, la base reste exactement comme avant.
  * Les traces de suppression sont effacées : elles décrivaient les données remplacées.
+ * Les brouillons aussi (docs/SPEC.md, « Lot 4b », « Étape 3 ») : leurs photos sont effacées ensuite (db/fichier.ts).
  */
 export async function remplacerTout(db: BaseSauvegarde, articles: readonly Article[], releves: readonly RelevePrix[]): Promise<void> {
   await db.execAsync('BEGIN');
   try {
-    await db.execAsync('DELETE FROM releve_prix; DELETE FROM article; DELETE FROM suppression;');
+    await db.execAsync('DELETE FROM releve_prix; DELETE FROM article; DELETE FROM suppression; DELETE FROM brouillon;');
     for (const a of articles) {
       await db.runAsync(
         `INSERT INTO article (${COLONNES.join(', ')}) VALUES (${COLONNES.map(() => '?').join(', ')})`,

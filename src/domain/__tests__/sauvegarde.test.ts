@@ -56,9 +56,10 @@ const modifie = (changer: (s: Record<string, unknown>) => void) => {
 };
 
 describe('sauvegarde : écriture', () => {
-  it('suit la version du schéma de la base', () => {
-    expect(VERSION_SAUVEGARDE).toBe(MIGRATIONS.length);
-    expect(sauvegarde()).toMatchObject({ format: 'closeta', version: MIGRATIONS.length, date: '2026-11-24T15:00:00.000Z' });
+  it('suit la version du contenu du fichier (la migration 5, des brouillons, ne le change pas)', () => {
+    expect(VERSION_SAUVEGARDE).toBe(4);
+    expect(MIGRATIONS.length).toBe(5);
+    expect(sauvegarde()).toMatchObject({ format: 'closeta', version: 4, date: '2026-11-24T15:00:00.000Z' });
   });
 
   it('nomme le fichier closeta-AAAA-MM-JJ.closeta', () => {

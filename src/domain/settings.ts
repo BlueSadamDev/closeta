@@ -73,6 +73,11 @@ export const settings = {
    * en pixels de la photo ; plus grand côté d'une photo recadrée en format libre (comme les photos de la Wishlist).
    */
   recadrage: { tailleMin: 120, maxLibre: 1024 },
+  /**
+   * Brouillons d'ajout (docs/SPEC.md, « Lot 4b », « Étape 3 ») : 10 au plus, effacés 30 jours après leur
+   * dernière modification ; enregistrés après une courte pause de saisie ; photos dans un dossier à part.
+   */
+  brouillons: { max: 10, dureeJours: 30, delaiEnregistrementMs: 800, dossier: 'brouillons' },
   /** Prise de vue guidée : marge entre le bord de l'aperçu et le cadre 3:4, en part de la largeur et de la hauteur. */
   cadreMarge: 0.06,
   /** Temps maximal d'attente de /identify (IA puis recherches Google enchaînées). */

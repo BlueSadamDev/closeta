@@ -14,7 +14,10 @@ import type { RelevePrix, SourceReleve } from './releve';
 import { settings } from './settings';
 
 export const FORMAT_SAUVEGARDE = 'closeta';
-/** Version du schéma de la base au moment de l'écriture (= numéro de la dernière migration). */
+/**
+ * Version du contenu du fichier : numéro de la dernière migration qui a changé ce qu'il contient.
+ * La migration 5 (brouillons, qui ne sont pas sauvegardés) ne la change pas (docs/SPEC.md, « Lot 4b »).
+ */
 export const VERSION_SAUVEGARDE = 4;
 /** Plus ancienne version de sauvegarde jamais écrite (lot 3, étape 11). */
 const VERSION_SAUVEGARDE_MIN = 3;
