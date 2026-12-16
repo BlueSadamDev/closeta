@@ -1,8 +1,8 @@
 import { randomUUID } from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Alert, BackHandler, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Bouton } from '@/components/Bouton';
@@ -15,17 +15,27 @@ import { PriseDeVue } from '@/components/PriseDeVue';
 import { Recadrage } from '@/components/Recadrage';
 import { RichText } from '@/components/RichText';
 import { enregistrerArticle, lireArticle } from '@/db/articles';
+import { effacerBrouillon, enregistrerBrouillon } from '@/db/brouillons';
 import { lireParametreAlternative, preremplirDepuisAlternative } from '@/domain/alternatives';
-import { CATEGORIES, PRIORITES, type Article, type Disponibilite, type TypeArticle } from '@/domain/article';
+import { CATEGORIES, PRIORITES, type Article, type Disponibilite, type Origine, type TypeArticle } from '@/domain/article';
+import { estCommence, lireContenu, photosDuBrouillon, type ContenuBrouillon } from '@/domain/brouillon';
 import { brouillonDepuisLien, listeFrancaise, nomDuSite, preremplir, type ChampManquant, type HistoriquePartage } from '@/domain/lien';
 import { brouillonDepuisDescription, lireParametresPhoto, preremplirDepuisProposition, type Proposition } from '@/domain/photo';
 import { prixPourSaisie } from '@/domain/prix';
 import { releveAEnregistrer } from '@/domain/releve';
+import { settings } from '@/domain/settings';
 import { texts } from '@/domain/texts';
 import { estPortrait34 } from '@/domain/recadrage';
 import { dateAchatPourSaisie, destinationDeDepart, etatDeDepart, type Destination } from '@/domain/vestiaire';
 import { BROUILLON_VIDE, validerBrouillon, type Brouillon, type Erreurs } from '@/domain/validation';
 import { extraire } from '@/relay/client';
+import {
+  cheminPhotoBrouillon,
+  copierPhotoBrouillon,
+  effacerPhotosBrouillon,
+  nettoyerPhotosBrouillons,
+  nomSiPhotoDeBrouillon,
+} from '@/photo/brouillon';
 import { prendrePhoto, type Prise, type SourcePhoto } from '@/photo/prise';
 import { habiller } from '@/photo/habillage';
 import { formatDePhoto } from '@/photo/recadrage';
@@ -96,7 +106,20 @@ function departAlternative(alternative: string | undefined) {
 
 /** Formulaire de saisie (ajout manuel et modification) — docs/SPEC.md, « 4. Formulaire de validation ». */
 export default function Formulaire() {
-  const { id, lien, photo, description, proposition, destination, habillee, alternative, alternativeDe } = useLocalSearchParams<{
+  const {
+    id,
+    lien,
+    photo,
+    description,
+    proposition,
+    destination,
+    habillee,
+    alternative,
+    alternativeDe,
+    brouillon: idBrouillonRepris,
+    creeLe,
+    contenu,
+  } = useLocalSearchParams<{
     id?: string;
     lien?: string;
     photo?: string;
@@ -109,37 +132,60 @@ export default function Formulaire() {
     /** Alternative choisie (texte JSON) et identifiant de la pièce d'origine. */
     alternative?: string;
     alternativeDe?: string;
+    /** Reprise d'un brouillon (docs/SPEC.md, « Lot 4b », « Étape 3 ») : identifiant, date de création, contenu (JSON). */
+    brouillon?: string;
+    creeLe?: string;
+    contenu?: string;
   }>();
   const db = useSQLiteContext();
   const [existant, setExistant] = useState<Article | null>(null);
   // Ajout par photo : formulaire préparé une fois, à l'ouverture, depuis la photo et la proposition choisie.
   // Ajout d'une alternative : même principe, depuis l'alternative choisie sur l'écran « Alternatives ».
+  // Reprise d'un brouillon : le formulaire repart tel qu'il a été laissé (photos dans le dossier des brouillons).
+  const [reprise] = useState<ContenuBrouillon | null>(() => (!id && idBrouillonRepris && contenu ? lireContenu(contenu) : null));
+  const [idBrouillon] = useState(() => (reprise && idBrouillonRepris) || randomUUID());
+  const [brouillonCreeLe] = useState(() => (reprise && creeLe) || new Date().toISOString());
+  const photoReprise = (nom: string | null) => (nom ? cheminPhotoBrouillon(nom) : null);
   const [depart] = useState(() =>
-    id ? null : photo ? departPhoto(description, proposition) : alternativeDe ? departAlternative(alternative) : null,
+    id || reprise ? null : photo ? departPhoto(description, proposition) : alternativeDe ? departAlternative(alternative) : null,
   );
-  // Pièce d'origine, seulement si l'alternative a bien été relue.
-  const lieeA = !id && !photo && alternativeDe && depart ? alternativeDe : null;
-  const [brouillon, setBrouillon] = useState<Brouillon>(depart?.brouillon ?? BROUILLON_VIDE);
+  // Pièce d'origine, seulement si l'alternative a bien été relue (oubliée si elle a été supprimée depuis le brouillon).
+  const [lieeA, setLieeA] = useState<string | null>(() =>
+    reprise ? reprise.alternativeDe : !id && !photo && alternativeDe && depart ? alternativeDe : null,
+  );
+  // Lien de l'ajout, et lien dont la page reste à lire (brouillon quitté pendant la lecture : relue à la reprise).
+  const [lienAjout] = useState<string | null>(() => (id ? null : reprise ? reprise.lien : (lien ?? null)));
+  const [lienALire] = useState<string | null>(() => (reprise && reprise.lectureFaite ? null : lienAjout));
+  // Une alternative vient d'une page de boutique : même origine qu'un ajout par lien.
+  const [origineAjout] = useState<Origine>(() =>
+    reprise ? reprise.origine : photo ? 'photo' : lien || lieeA ? 'lien' : 'manuel',
+  );
+  const [brouillon, setBrouillon] = useState<Brouillon>(reprise?.champs ?? depart?.brouillon ?? BROUILLON_VIDE);
   const [erreurs, setErreurs] = useState<Erreurs>({});
   const [enCours, setEnCours] = useState(false);
   // Ajout par lien : lecture de la page, photo trouvée, message et champs à compléter.
-  const [lecture, setLecture] = useState(!id && !!lien);
-  const [imageSource, setImageSource] = useState<string | null>(depart?.proposition?.image ?? null);
-  const [annonce, setAnnonce] = useState<string | null>(depart?.annonce ?? null);
-  const [manquants, setManquants] = useState<ChampManquant[]>(depart?.manquants ?? []);
+  const [lecture, setLecture] = useState(!!lienALire);
+  const [imageSource, setImageSource] = useState<string | null>(reprise ? reprise.imageSource : (depart?.proposition?.image ?? null));
+  const [annonce, setAnnonce] = useState<string | null>(reprise ? reprise.annonce : (depart?.annonce ?? null));
+  const [manquants, setManquants] = useState<ChampManquant[]>(reprise?.manquants ?? depart?.manquants ?? []);
   // Ajout par lien : disponibilité lue sur la page (la taille n'est pas encore connue).
-  const [dispoLue, setDispoLue] = useState<Disponibilite>('inconnue');
+  const [dispoLue, setDispoLue] = useState<Disponibilite>(reprise?.disponibilite ?? 'inconnue');
   // Prix le plus bas observé par le catalogue partagé du relais (ajout par lien), gardé avec la pièce.
-  const [historiqueLu, setHistoriqueLu] = useState<HistoriquePartage | null>(null);
+  const [historiqueLu, setHistoriqueLu] = useState<HistoriquePartage | null>(reprise?.historique ?? null);
   // Ajout par photo : proposition choisie.
   const choisie = depart?.proposition ?? null;
+  const estAlternativeAjout = reprise ? reprise.estAlternative : (choisie?.alternative ?? false);
   // Photo prise ou choisie par l'utilisateur (parcours photo, ou ajoutée depuis le formulaire),
   // et photo gardée quand la boutique en fournit une aussi.
-  const [maPhoto, setMaPhoto] = useState<string | null>(!id && photo ? photo : null);
-  const [photoGardee, setPhotoGardee] = useState<'maPhoto' | 'boutique'>(choisie?.image ? 'boutique' : 'maPhoto');
+  const [maPhoto, setMaPhoto] = useState<string | null>(reprise ? photoReprise(reprise.maPhoto) : !id && photo ? photo : null);
+  const [photoGardee, setPhotoGardee] = useState<'maPhoto' | 'boutique'>(
+    reprise ? reprise.photoGardee : choisie?.image ? 'boutique' : 'maPhoto',
+  );
   // Vestiaire : version habillée de ma photo (pièce détourée sur fond uni), gardée par défaut.
-  const [maPhotoHabillee, setMaPhotoHabillee] = useState<string | null>(!id && photo && habillee ? habillee : null);
-  const [habillage, setHabillage] = useState<'habillee' | 'origine'>('habillee');
+  const [maPhotoHabillee, setMaPhotoHabillee] = useState<string | null>(
+    reprise ? photoReprise(reprise.maPhotoHabillee) : !id && photo && habillee ? habillee : null,
+  );
+  const [habillage, setHabillage] = useState<'habillee' | 'origine'>(reprise?.habillage ?? 'habillee');
   const photoRetenue = maPhotoHabillee && habillage === 'habillee' ? maPhotoHabillee : maPhoto;
   const [choixPhotoOuvert, setChoixPhotoOuvert] = useState(false);
   const [messagePhoto, setMessagePhoto] = useState<string | null>(null);
@@ -147,7 +193,7 @@ export default function Formulaire() {
   const [guidee, setGuidee] = useState(false);
   // Recadrage (docs/SPEC.md, « Lot 4b », « Étape 1 ») : image de la boutique ou photo déjà enregistrée, recadrée.
   // Ma photo (ou sa version habillée) recadrée remplace directement maPhoto (ou maPhotoHabillee).
-  const [imageRecadree, setImageRecadree] = useState<string | null>(null);
+  const [imageRecadree, setImageRecadree] = useState<string | null>(reprise ? photoReprise(reprise.imageRecadree) : null);
   const [aRecadrer, setARecadrer] = useState<{ uri: string; appliquer: (uri: string) => void } | null>(null);
   // Ajout : Wishlist ou Vestiaire, au choix dans le formulaire ; par défaut l'onglet d'origine.
   const depuisOnglet = destinationDeDepart(destination);
@@ -170,14 +216,15 @@ export default function Formulaire() {
     if (!lieeA) return;
     lireArticle(db, lieeA).then((o) => {
       if (o) setBrouillon((b) => ({ ...b, type: b.type ?? o.type, categorie: b.categorie || (o.categorie ?? '') }));
+      else if (reprise) setLieeA(null);
     });
-  }, [db, lieeA]);
+  }, [db, lieeA, reprise]);
 
   useEffect(() => {
-    if (id || !lien) return;
+    if (id || !lienALire) return;
     let actif = true;
     (async () => {
-      const resultat = await extraire(lien, await lireJeton());
+      const resultat = await extraire(lienALire, await lireJeton());
       if (!actif) return;
       if (resultat.ok) {
         const p = preremplir(resultat.extraction);
@@ -189,7 +236,7 @@ export default function Formulaire() {
         setAnnonce(texts.formulaire.lien.trouve);
       } else {
         // Un échec ne bloque jamais l'ajout : formulaire vide, lien conservé.
-        setBrouillon(brouillonDepuisLien(lien));
+        setBrouillon(brouillonDepuisLien(lienALire));
         setAnnonce(texts.formulaire.lien.echecs[resultat.raison]);
       }
       setLecture(false);
@@ -197,7 +244,7 @@ export default function Formulaire() {
     return () => {
       actif = false;
     };
-  }, [id, lien]);
+  }, [id, lienALire]);
 
   const changer = <K extends keyof Brouillon>(champ: K, valeur: Brouillon[K]) => {
     setBrouillon((b) => ({ ...b, [champ]: valeur }));
@@ -216,6 +263,150 @@ export default function Formulaire() {
 
   const fermer = () =>
     router.canGoBack() ? router.back() : router.replace(pourVestiaire ? '/vestiaire' : '/');
+
+  // --- Brouillon (docs/SPEC.md, « Lot 4b », « Étape 3 ») : ajout seulement, jamais pour une modification ---
+
+  /** Contenu actuel du formulaire ; les photos y sont encore des chemins (rangées à l'enregistrement du brouillon). */
+  const contenuActuel = (): ContenuBrouillon => ({
+    champs: brouillon,
+    origine: origineAjout,
+    lien: lienAjout,
+    lectureFaite: !lecture,
+    annonce,
+    manquants,
+    imageSource,
+    maPhoto,
+    maPhotoHabillee,
+    imageRecadree,
+    photoGardee,
+    habillage,
+    disponibilite: dispoLue,
+    historique: historiqueLu,
+    alternativeDe: lieeA,
+    estAlternative: estAlternativeAjout,
+  });
+  // Vrai une fois l'ajout enregistré ou le brouillon effacé : plus rien n'est écrit ensuite.
+  const fini = useRef(false);
+  // Photos déjà copiées dans le dossier des brouillons (chemin → nom), et écritures faites l'une après l'autre.
+  const copies = useRef(new Map<string, string>());
+  const file = useRef<Promise<void>>(Promise.resolve());
+
+  const ecrireBrouillon = async () => {
+    if (id || fini.current) return;
+    const c = contenuActuel();
+    if (!estCommence(c)) return;
+    let numero = 0;
+    const nom = async (uri: string | null) => {
+      if (!uri) return null;
+      const deja = nomSiPhotoDeBrouillon(uri) ?? copies.current.get(uri);
+      if (deja) return deja;
+      const copie = await copierPhotoBrouillon(uri, idBrouillon, ++numero);
+      if (copie) copies.current.set(uri, copie);
+      return copie;
+    };
+    const aGarder: ContenuBrouillon = {
+      ...c,
+      maPhoto: await nom(c.maPhoto),
+      maPhotoHabillee: await nom(c.maPhotoHabillee),
+      imageRecadree: await nom(c.imageRecadree),
+    };
+    if (fini.current) return;
+    try {
+      await enregistrerBrouillon(db, {
+        id: idBrouillon,
+        creeLe: brouillonCreeLe,
+        majLe: new Date().toISOString(),
+        destination: choixDestination,
+        contenu: aGarder,
+      });
+      // Photos remplacées depuis le dernier enregistrement : effacées.
+      nettoyerPhotosBrouillons(new Set(photosDuBrouillon(aGarder)), idBrouillon);
+    } catch {
+      // Brouillon non écrit : la saisie continue, le prochain enregistrement réessaiera.
+    }
+  };
+  /** Enregistre le brouillon après les écritures en cours. */
+  const sauverBrouillon = () => {
+    file.current = file.current.then(ecrireBrouillon, ecrireBrouillon);
+    return file.current;
+  };
+  /** Efface le brouillon et ses photos (ajout enregistré, ou « Effacer »). */
+  const abandonnerBrouillon = async () => {
+    fini.current = true;
+    await file.current.catch(() => undefined);
+    try {
+      await effacerBrouillon(db, idBrouillon);
+    } catch {
+      // Un brouillon resté en base sera proposé, puis effacé au bout de 30 jours.
+    }
+    effacerPhotosBrouillon(idBrouillon);
+  };
+
+  // Enregistrement au fil de la saisie, après une courte pause.
+  const sauverRef = useRef(sauverBrouillon);
+  useLayoutEffect(() => {
+    sauverRef.current = sauverBrouillon;
+  });
+  useEffect(() => {
+    if (id) return;
+    const minuteur = setTimeout(() => sauverRef.current(), settings.brouillons.delaiEnregistrementMs);
+    return () => clearTimeout(minuteur);
+  }, [
+    id,
+    brouillon,
+    choixDestination,
+    lecture,
+    annonce,
+    manquants,
+    imageSource,
+    maPhoto,
+    maPhotoHabillee,
+    imageRecadree,
+    photoGardee,
+    habillage,
+    dispoLue,
+    historiqueLu,
+    lieeA,
+  ]);
+
+  /**
+   * Croix, « Annuler » ou retour Android : un ajout commencé demande « Garder le brouillon » ou « Effacer ».
+   * Renvoie vrai si la question est posée (le retour Android est alors retenu).
+   */
+  const demanderAvantDeQuitter = (): boolean => {
+    if (id || fini.current || !estCommence(contenuActuel())) return false;
+    const q = texts.confirmations.quitterAjout;
+    Alert.alert(q.titre, q.message, [
+      {
+        text: q.effacer,
+        style: 'destructive',
+        onPress: async () => {
+          await abandonnerBrouillon();
+          fermer();
+        },
+      },
+      {
+        text: q.garder,
+        onPress: async () => {
+          await sauverBrouillon();
+          fini.current = true;
+          fermer();
+        },
+      },
+    ]);
+    return true;
+  };
+  const quitter = () => {
+    if (!demanderAvantDeQuitter()) fermer();
+  };
+  const demanderRef = useRef(demanderAvantDeQuitter);
+  useLayoutEffect(() => {
+    demanderRef.current = demanderAvantDeQuitter;
+  });
+  useEffect(() => {
+    const abonnement = BackHandler.addEventListener('hardwareBackPress', () => demanderRef.current());
+    return () => abonnement.remove();
+  }, []);
 
   const recevoirPhoto = (origine: string, version: string | null) => {
     setMaPhoto(origine);
@@ -308,8 +499,7 @@ export default function Formulaire() {
         : source
           ? ((imageRecadree ? await rangerPhoto(imageRecadree, nouvelId) : null) ?? (await copierImage(source, nouvelId)))
           : null;
-    // Une alternative vient d'une page de boutique : même origine qu'un ajout par lien.
-    const origine = photo ? 'photo' : lien || lieeA ? 'lien' : 'manuel';
+    const origine = origineAjout;
     // Date d'achat : seulement pour le Vestiaire ; inchangée à la saisie, elle garde son heure d'origine.
     const dateAchat = !pourVestiaire
       ? null
@@ -331,7 +521,7 @@ export default function Formulaire() {
           imageLocale,
           imageSource: source,
           origine,
-          estAlternative: choisie?.alternative ?? false,
+          estAlternative: estAlternativeAjout,
           dateAjout: maintenant,
           dateAchat,
           dateMaj: maintenant,
@@ -351,7 +541,9 @@ export default function Formulaire() {
       // Historique des prix (Wishlist seulement) : relevé à l'ajout par lien ou photo, ou à chaque prix modifié à la main.
       await enregistrerArticle(db, article, releveAEnregistrer(existant, article, randomUUID()));
       if (remplacee && existant?.imageLocale) effacerFichier(existant.imageLocale);
-      if (existant || choixDestination === depuisOnglet) fermer();
+      // La pièce est enregistrée : son brouillon n'a plus lieu d'être.
+      if (!existant) await abandonnerBrouillon();
+      if (existant || (!reprise && choixDestination === depuisOnglet)) fermer();
       else {
         // Destination changée dans le formulaire : retour sur l'onglet où la pièce a été rangée.
         if (router.canDismiss()) router.dismissAll();
@@ -400,11 +592,11 @@ export default function Formulaire() {
   if (lecture) {
     return (
       <SafeAreaView style={styles.ecran} edges={['top', 'bottom']}>
-        <Entete gauche={<BoutonIcone nom="fermer" libelle={f.annuler} onPress={fermer} />} />
+        <Entete gauche={<BoutonIcone nom="fermer" libelle={f.annuler} onPress={quitter} />} />
         <View style={styles.contenu}>
           <Text style={[type.screenTitle, styles.titre]}>{f.titreNouveau}</Text>
           <Text style={styles.lectureTexte}>{f.lien.lecture}</Text>
-          {lien ? <Text style={[type.body, styles.discret]}>{nomDuSite(lien)}</Text> : null}
+          {lienAjout ? <Text style={[type.body, styles.discret]}>{nomDuSite(lienAjout)}</Text> : null}
         </View>
       </SafeAreaView>
     );
@@ -412,7 +604,7 @@ export default function Formulaire() {
 
   return (
     <SafeAreaView style={styles.ecran} edges={['top', 'bottom']}>
-      <Entete gauche={<BoutonIcone nom="fermer" libelle={f.annuler} onPress={fermer} />} />
+      <Entete gauche={<BoutonIcone nom="fermer" libelle={f.annuler} onPress={quitter} />} />
       <KeyboardAvoidingView behavior="padding" style={styles.ecran}>
         <ScrollView contentContainerStyle={styles.contenu} keyboardShouldPersistTaps="handled">
           <Text style={[type.screenTitle, styles.titre]}>{existant ? f.titreModifier : f.titreNouveau}</Text>
@@ -549,7 +741,7 @@ export default function Formulaire() {
 
           <View style={styles.actions}>
             <Bouton libelle={f.enregistrer} onPress={enregistrer} desactive={enCours} />
-            <Bouton libelle={f.annuler} variante="secondaire" onPress={fermer} />
+            <Bouton libelle={f.annuler} variante="secondaire" onPress={quitter} />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

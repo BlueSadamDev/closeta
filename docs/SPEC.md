@@ -631,6 +631,7 @@ Décisions validées par l'utilisateur le 14 décembre 2026 :
 - Photos d'un brouillon copiées dans un dossier à part `brouillons/` du stockage de l'app (le cache peut être vidé par Android), effacées avec le brouillon ; rangées dans `images/` à l'enregistrement de la pièce.
 - Alternative dont la pièce d'origine a été supprimée entre-temps : reprise sans le lien « Alternative à ».
 - Pas de brouillon pour la modification d'une pièce existante.
+- Fait le 16 décembre 2026 : règles dans `src/domain/brouillon.ts` (contenu vérifié à la relecture, ménage, titre et ancienneté de la ligne), base dans `src/db/brouillons.ts` (ménage au démarrage, dans `preparerBase`), photos dans `src/photo/brouillon.ts` (dossier `brouillons/`, noms qui commencent par l'identifiant du brouillon), section « BROUILLONS · N » de la feuille d'ajout (3 lignes visibles, les autres en défilant), formulaire repris par les paramètres `brouillon`, `creeLe` et `contenu` ; réglages `brouillons` (10, 30 jours, 800 ms).
 
 ### Base du téléphone et sauvegarde
 
