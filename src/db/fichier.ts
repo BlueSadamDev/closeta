@@ -15,6 +15,7 @@ import * as Sharing from 'expo-sharing';
 import { nomDuFichier } from '@/domain/cheminPhoto';
 import { construireSauvegarde, ecrireSauvegarde, lireSauvegarde, nomDeSauvegarde, type Lecture, type Sauvegarde } from '@/domain/sauvegarde';
 import { settings } from '@/domain/settings';
+import { effacerToutesLesPhotosBrouillons } from '@/photo/brouillon';
 import { dossierImages } from '@/relay/image';
 
 import { lireTout, remplacerTout, type BaseSauvegarde } from './sauvegarde';
@@ -89,6 +90,8 @@ export async function remplacerParSauvegarde(db: BaseSauvegarde, s: Sauvegarde):
     return false;
   }
   new File(attente, MARQUE_PRETE).create();
+  // Les brouillons ont été effacés avec les données remplacées : leurs photos aussi.
+  effacerToutesLesPhotosBrouillons();
   terminerRestauration();
   return true;
 }
