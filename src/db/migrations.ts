@@ -109,4 +109,18 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE article ADD COLUMN date_prix_min_observe TEXT;
     `,
   },
+  {
+    version: 5,
+    description: 'Brouillons d’ajout gardés sur le téléphone (lot 4b, étape 3)',
+    // contenu : JSON vérifié à la relecture (domain/brouillon.ts) ; photos rangées dans un dossier à part.
+    sql: `
+      CREATE TABLE brouillon (
+        id          TEXT PRIMARY KEY NOT NULL,
+        cree_le     TEXT NOT NULL,
+        maj_le      TEXT NOT NULL,
+        destination TEXT NOT NULL CHECK (destination IN ('wishlist', 'vestiaire')),
+        contenu     TEXT NOT NULL
+      );
+    `,
+  },
 ];

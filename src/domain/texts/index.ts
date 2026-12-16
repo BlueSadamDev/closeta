@@ -159,6 +159,19 @@ export const texts = {
         `${pieces(nbPieces)}, ${photos(nbPhotos)}. Elles remplacent tout ce qui est sur ce téléphone : Wishlist, Vestiaire et photos.`,
       confirmer: 'Remplacer',
     },
+    /** Brouillon d'ajout effacé depuis la feuille « Ajouter une pièce ». */
+    effacementBrouillon: {
+      titre: 'Effacer ce brouillon ?',
+      message: 'Il ne pourra plus être repris.',
+      confirmer: 'Effacer',
+    },
+    /** Formulaire d'ajout commencé, quitté (croix, Annuler, retour Android). */
+    quitterAjout: {
+      titre: 'Garder le brouillon ?',
+      message: 'Tu pourras le reprendre depuis « Ajouter une pièce ».',
+      garder: 'Garder le brouillon',
+      effacer: 'Effacer',
+    },
     revocation: {
       titre: 'Révoquer ce téléphone ?',
       message: 'Il ne pourra plus utiliser le relais. Les autres téléphones continuent.',
@@ -265,6 +278,19 @@ export const texts = {
     manuel: {
       libelle: 'Saisir à la main',
       phrase: 'Tu remplis la fiche toi-même.',
+    },
+    /** Brouillons d'ajout, en haut de la feuille (docs/SPEC.md, « Lot 4b », « Étape 3 »). */
+    brouillons: {
+      titre: (n: number) => `Brouillons · ${n}`,
+      sansNom: 'Sans nom',
+      effacer: 'Effacer',
+      destinations: { wishlist: 'Wishlist', vestiaire: 'Vestiaire' },
+      anciennete: {
+        instant: 'à l’instant',
+        minutes: (n: number) => `il y a ${n} min`,
+        heures: (n: number) => `il y a ${n} h`,
+        jours: (n: number) => (n === 1 ? 'hier' : `il y a ${n} jours`),
+      },
     },
   },
 
@@ -496,6 +522,8 @@ export const texts = {
     menu: 'Ouvrir le menu',
     fermerMenu: 'Fermer le menu',
     fermerAjout: 'Fermer',
+    reprendreBrouillon: (titre: string) => `Reprendre le brouillon ${titre}`,
+    effacerBrouillon: (titre: string) => `Effacer le brouillon ${titre}`,
     rechercher: 'Rechercher',
     fermerRecherche: 'Fermer la recherche',
     masquerMiseAJour: 'Masquer l’annonce de mise à jour',
