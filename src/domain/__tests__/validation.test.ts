@@ -56,3 +56,27 @@ describe('validation du formulaire', () => {
     });
   });
 });
+
+describe('validation selon la destination (lot 4b, étape 2)', () => {
+  const maintenant = new Date(2026, 11, 14, 10);
+  const remplie = { ...BROUILLON_VIDE, nom: 'Veste fictive', type: 'vetement' as const, prix: '89', priorite: 'forte' as const };
+
+  it('ignore pour la Wishlist une date d’achat gardée de côté, même mal formée', () => {
+    const r = validerBrouillon({ ...remplie, dateAchat: '31/02/2026' }, maintenant, 'wishlist');
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.champs.dateAchat).toBeNull();
+  });
+
+  it('vérifie et garde la date d’achat pour le Vestiaire', () => {
+    expect(validerBrouillon({ ...remplie, dateAchat: '31/02/2026' }, maintenant, 'vestiaire').ok).toBe(false);
+    const r = validerBrouillon({ ...remplie, dateAchat: '01/12/2026' }, maintenant, 'vestiaire');
+    expect(r.ok && r.champs.dateAchat).toBe(new Date(2026, 11, 1, 12).toISOString());
+  });
+
+  it('garde le même prix d’un côté à l’autre (prix ou prix payé)', () => {
+    const w = validerBrouillon(remplie, maintenant, 'wishlist');
+    const v = validerBrouillon(remplie, maintenant, 'vestiaire');
+    expect(w.ok && w.champs.prix).toBe(89);
+    expect(v.ok && v.champs.prix).toBe(89);
+  });
+});

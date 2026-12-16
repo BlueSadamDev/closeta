@@ -22,11 +22,13 @@ import { brouillonDepuisDescription, lireParametresPhoto, preremplirDepuisPropos
 import { prixPourSaisie } from '@/domain/prix';
 import { releveAEnregistrer } from '@/domain/releve';
 import { texts } from '@/domain/texts';
-import { dateAchatPourSaisie, etatDeDepart } from '@/domain/vestiaire';
+import { estPortrait34 } from '@/domain/recadrage';
+import { dateAchatPourSaisie, destinationDeDepart, etatDeDepart, type Destination } from '@/domain/vestiaire';
 import { BROUILLON_VIDE, validerBrouillon, type Brouillon, type Erreurs } from '@/domain/validation';
 import { extraire } from '@/relay/client';
 import { prendrePhoto, type Prise, type SourcePhoto } from '@/photo/prise';
 import { habiller } from '@/photo/habillage';
+import { formatDePhoto } from '@/photo/recadrage';
 import { choisirPourVestiaire } from '@/photo/vestiaire';
 import { copierImage, effacerFichier, rangerPhoto, telechargerImage } from '@/relay/image';
 import { lireJeton } from '@/relay/jeton';
@@ -37,6 +39,10 @@ const TYPES: { valeur: TypeArticle; libelle: string }[] = [
   { valeur: 'chaussures', libelle: texts.types.chaussures },
 ];
 const OPTIONS_PRIORITE = PRIORITES.map((p) => ({ valeur: p, libelle: texts.priorites[p] }));
+const OPTIONS_DESTINATION: { valeur: Destination; libelle: string }[] = [
+  { valeur: 'wishlist', libelle: texts.formulaire.destination.wishlist },
+  { valeur: 'vestiaire', libelle: texts.formulaire.destination.vestiaire },
+];
 
 const versBrouillon = (a: Article): Brouillon => ({
   nom: a.nom,
@@ -96,7 +102,7 @@ export default function Formulaire() {
     photo?: string;
     description?: string;
     proposition?: string;
-    /** « vestiaire » : ajout direct au Vestiaire (docs/SPEC.md, « Lot 3 », « Étape 6 »). */
+    /** « vestiaire » : ajout depuis l'onglet Vestiaire, destination proposée (docs/SPEC.md, « Lot 4b », « Étape 2 »). */
     destination?: string;
     /** Vestiaire : version habillée de la photo (docs/SPEC.md, « Étape 8 »). */
     habillee?: string;
@@ -143,6 +149,11 @@ export default function Formulaire() {
   // Ma photo (ou sa version habillée) recadrée remplace directement maPhoto (ou maPhotoHabillee).
   const [imageRecadree, setImageRecadree] = useState<string | null>(null);
   const [aRecadrer, setARecadrer] = useState<{ uri: string; appliquer: (uri: string) => void } | null>(null);
+  // Ajout : Wishlist ou Vestiaire, au choix dans le formulaire ; par défaut l'onglet d'origine.
+  const depuisOnglet = destinationDeDepart(destination);
+  const [choixDestination, setChoixDestination] = useState<Destination>(depuisOnglet);
+  // Vestiaire : format de la photo affichée, pour proposer « Recadrer en 3/4 » si elle n'est pas en portrait 3:4.
+  const [formatPhoto, setFormatPhoto] = useState<{ uri: string; portrait: boolean } | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -195,7 +206,13 @@ export default function Formulaire() {
   };
 
   // Pièce du Vestiaire (ajout direct ou modification) : sans priorité, avec prix payé et date d'achat.
-  const pourVestiaire = existant ? existant.statut === 'achete' : !id && destination === 'vestiaire';
+  const pourVestiaire = existant ? existant.statut === 'achete' : !id && choixDestination === 'vestiaire';
+
+  const changerDestination = (d: Destination) => {
+    setChoixDestination(d);
+    // La date d'achat n'est vérifiée que pour le Vestiaire : son message éventuel disparaît.
+    setErreurs((e) => ({ ...e, dateAchat: undefined }));
+  };
 
   const fermer = () =>
     router.canGoBack() ? router.back() : router.replace(pourVestiaire ? '/vestiaire' : '/');
@@ -229,12 +246,32 @@ export default function Formulaire() {
     }
   };
 
+  const habillerApres = async (uri: string) => {
+    setMessagePhoto(texts.photo.guidee.preparation);
+    const version = await habiller(uri);
+    setMaPhotoHabillee(version);
+    setMessagePhoto(version ? null : texts.photo.guidee.sansHabillage);
+  };
+
   /** Ouvre le recadrage sur la photo affichée ; une image seulement en ligne est d'abord téléchargée. */
   const recadrer = async () => {
     setMessagePhoto(null);
     if (photoRetenue && (photoGardee === 'maPhoto' || !imageSource)) {
-      const habilleeRetenue = photoRetenue === maPhotoHabillee;
-      setARecadrer({ uri: photoRetenue, appliquer: habilleeRetenue ? setMaPhotoHabillee : setMaPhoto });
+      if (photoRetenue === maPhotoHabillee) {
+        setARecadrer({ uri: photoRetenue, appliquer: setMaPhotoHabillee });
+        return;
+      }
+      // Photo d'origine recadrée : son ancienne version habillée ne correspond plus. Pour le Vestiaire,
+      // elle est habillée à nouveau, comme une photo choisie dans la galerie.
+      setARecadrer({
+        uri: photoRetenue,
+        appliquer: (r) => {
+          setMaPhoto(r);
+          setMaPhotoHabillee(null);
+          setHabillage('habillee');
+          if (pourVestiaire) habillerApres(r);
+        },
+      });
       return;
     }
     const enLigne = existant ? (existant.imageLocale ? null : existant.imageSource) : imageSource;
@@ -248,7 +285,7 @@ export default function Formulaire() {
   };
 
   const enregistrer = async () => {
-    const r = validerBrouillon(brouillon);
+    const r = validerBrouillon(brouillon, new Date(), pourVestiaire ? 'vestiaire' : 'wishlist');
     if (!r.ok) {
       setErreurs(r.erreurs);
       return;
@@ -314,7 +351,12 @@ export default function Formulaire() {
       // Historique des prix (Wishlist seulement) : relevé à l'ajout par lien ou photo, ou à chaque prix modifié à la main.
       await enregistrerArticle(db, article, releveAEnregistrer(existant, article, randomUUID()));
       if (remplacee && existant?.imageLocale) effacerFichier(existant.imageLocale);
-      fermer();
+      if (existant || choixDestination === depuisOnglet) fermer();
+      else {
+        // Destination changée dans le formulaire : retour sur l'onglet où la pièce a été rangée.
+        if (router.canDismiss()) router.dismissAll();
+        router.navigate(choixDestination === 'vestiaire' ? '/vestiaire' : '/');
+      }
     } catch {
       setEnCours(false);
       Alert.alert('', texts.formulaire.echecEnregistrement.replace(/\*/g, ''));
@@ -328,6 +370,31 @@ export default function Formulaire() {
   };
   const suggestions = brouillon.type ? CATEGORIES[brouillon.type] : [];
   const aujourdhui = dateAchatPourSaisie(new Date().toISOString());
+
+  const apercu =
+    photoRetenue && (photoGardee === 'maPhoto' || !imageSource)
+      ? { imageLocale: photoRetenue, imageSource: null }
+      : imageRecadree
+        ? { imageLocale: imageRecadree, imageSource: null }
+        : !existant && imageSource
+          ? { imageLocale: null, imageSource }
+          : existant && (existant.imageLocale || existant.imageSource)
+            ? { imageLocale: existant.imageLocale, imageSource: existant.imageSource }
+            : null;
+  // Ajout au Vestiaire : format de la photo affichée, lu une fois par photo.
+  const photoAVerifier = pourVestiaire && !existant && apercu ? (apercu.imageLocale ?? apercu.imageSource) : null;
+  useEffect(() => {
+    if (!photoAVerifier) return;
+    let actif = true;
+    formatDePhoto(photoAVerifier).then((d) => {
+      // Taille illisible : rien n'est proposé.
+      if (actif) setFormatPhoto({ uri: photoAVerifier, portrait: d ? estPortrait34(d) : true });
+    });
+    return () => {
+      actif = false;
+    };
+  }, [photoAVerifier]);
+  const formatLibre = !!photoAVerifier && formatPhoto?.uri === photoAVerifier && !formatPhoto.portrait;
 
   // Pendant la lecture de la page : texte d'attente, sans roue qui tourne (DESIGN.md, « Chargement »).
   if (lecture) {
@@ -361,18 +428,15 @@ export default function Formulaire() {
             </View>
           ) : null}
 
+          {!id ? (
+            <Champ libelle={f.destination.libelle}>
+              <Choix options={OPTIONS_DESTINATION} valeur={choixDestination} onChange={changerDestination} />
+            </Champ>
+          ) : null}
+
           <BlocPhoto
-            apercu={
-              photoRetenue && (photoGardee === 'maPhoto' || !imageSource)
-                ? { imageLocale: photoRetenue, imageSource: null }
-                : imageRecadree
-                  ? { imageLocale: imageRecadree, imageSource: null }
-                  : !existant && imageSource
-                  ? { imageLocale: null, imageSource }
-                  : existant && (existant.imageLocale || existant.imageSource)
-                    ? { imageLocale: existant.imageLocale, imageSource: existant.imageSource }
-                    : null
-            }
+            apercu={apercu}
+            formatLibre={formatLibre}
             nom={brouillon.nom}
             choixBoutique={!!maPhoto && !!imageSource && !existant}
             choixHabillage={
@@ -524,6 +588,7 @@ export default function Formulaire() {
  */
 function BlocPhoto({
   apercu,
+  formatLibre,
   nom,
   choixBoutique,
   choixHabillage,
@@ -536,6 +601,8 @@ function BlocPhoto({
   message,
 }: {
   apercu: { imageLocale: string | null; imageSource: string | null } | null;
+  /** Vestiaire : la photo n'est pas en portrait 3:4, « Recadrer en 3/4 » est proposé. */
+  formatLibre: boolean;
   nom: string;
   choixBoutique: boolean;
   /** Vestiaire : photo habillée ou d'origine, quand l'habillage a réussi. */
@@ -574,7 +641,10 @@ function BlocPhoto({
               onChange={choixHabillage.onChange}
             />
           ) : null}
-          {apercu ? <Bouton libelle={f.photo.recadrer} variante="secondaire" onPress={onRecadrer} /> : null}
+          {formatLibre ? <RichText style={styles.messagePhoto}>{f.photo.formatLibre}</RichText> : null}
+          {apercu ? (
+            <Bouton libelle={formatLibre ? f.photo.recadrer34 : f.photo.recadrer} variante="secondaire" onPress={onRecadrer} />
+          ) : null}
           {apercu && !choixOuvert ? (
             <Bouton libelle={f.photo.changer} variante="secondaire" onPress={onOuvrirChoix} />
           ) : (

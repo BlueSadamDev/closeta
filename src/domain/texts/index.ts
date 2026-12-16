@@ -234,9 +234,18 @@ export const texts = {
       boutique: 'Celle de la boutique',
       changer: 'Changer la photo',
       recadrer: 'Recadrer',
+      /** Ajout au Vestiaire d'une photo qui n'est pas en portrait 3:4 (docs/SPEC.md, « Lot 4b », « Étape 2 »). */
+      formatLibre: 'Photo au format libre. *Recadre-la en portrait 3/4* pour le Vestiaire.',
+      recadrer34: 'Recadrer en 3/4',
       /** Vestiaire : photo habillée (pièce détourée sur fond uni) ou photo d'origine. */
       habillee: 'Habillée',
       origine: 'D’origine',
+    },
+    /** Ajout : Wishlist ou Vestiaire (docs/SPEC.md, « Lot 4b », « Étape 2 »). */
+    destination: {
+      libelle: 'Ajouter à',
+      wishlist: 'Wishlist',
+      vestiaire: 'Vestiaire',
     },
     aujourdhui: 'Aujourd’hui',
     enregistrer: 'Enregistrer',

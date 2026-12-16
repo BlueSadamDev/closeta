@@ -3,6 +3,7 @@
  * et découpe. Le calcul du cadre est dans src/domain/recadrage.ts.
  */
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { Image } from 'react-native';
 
 import { arrondirCadre, tailleSortie, type Cadre, type Dimensions, type FormatRecadrage } from '@/domain/recadrage';
 import { settings } from '@/domain/settings';
@@ -14,6 +15,20 @@ export async function dimensionsPhoto(uri: string): Promise<Dimensions | null> {
   try {
     const image = await ImageManipulator.manipulate(uri).renderAsync();
     return image.width > 0 && image.height > 0 ? { largeur: image.width, hauteur: image.height } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Taille d'une photo affichée dans le formulaire : lue dans le fichier, ou, pour une image de boutique
+ * pas encore copiée, demandée au chargeur d'images (celui qui l'affiche déjà). null si elle ne se lit pas.
+ */
+export async function formatDePhoto(uri: string): Promise<Dimensions | null> {
+  if (!/^https?:/i.test(uri)) return dimensionsPhoto(uri);
+  try {
+    const { width, height } = await Image.getSize(uri);
+    return width > 0 && height > 0 ? { largeur: width, hauteur: height } : null;
   } catch {
     return null;
   }

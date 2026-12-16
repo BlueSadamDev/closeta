@@ -84,6 +84,13 @@ export function lireDateAchat(saisie: string, maintenant: Date): string | null |
 export type Destination = 'wishlist' | 'vestiaire';
 
 /**
+ * Destination proposée à l'ouverture du formulaire d'ajout (docs/SPEC.md, « Lot 4b », « Étape 2 ») :
+ * l'onglet d'où vient l'ajout ; la Wishlist sans onglet d'origine (partage Android, alternative).
+ */
+export const destinationDeDepart = (parametre: string | undefined): Destination =>
+  parametre === 'vestiaire' ? 'vestiaire' : 'wishlist';
+
+/**
  * Statut et date de vérification d'une nouvelle pièce.
  * Vestiaire : statut acheté, jamais relu auprès de la boutique (docs/SPEC.md, « Étape 6 »).
  * Wishlist : souhaitée ; un ajout par lien vient de lire la page boutique.

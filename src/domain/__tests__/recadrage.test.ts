@@ -3,6 +3,7 @@ import {
   cadreInitial,
   deplacerCadre,
   echelleAffichage,
+  estPortrait34,
   largeurMinimale,
   tailleSortie,
   tirerCoin,
@@ -138,5 +139,18 @@ describe('echelleAffichage', () => {
 
   it('renvoie 0 pour une taille inutilisable', () => {
     expect(echelleAffichage({ largeur: 0, hauteur: 100 }, { largeur: 400, hauteur: 400 })).toBe(0);
+  });
+});
+
+describe('estPortrait34', () => {
+  it('reconnaît une photo déjà en portrait 3:4', () => {
+    expect(estPortrait34({ largeur: 1200, hauteur: 1600 })).toBe(true);
+    expect(estPortrait34({ largeur: 601, hauteur: 800 })).toBe(true);
+  });
+
+  it('refuse les autres formats et les tailles inutilisables', () => {
+    expect(estPortrait34({ largeur: 1024, hauteur: 1024 })).toBe(false);
+    expect(estPortrait34({ largeur: 1600, hauteur: 1200 })).toBe(false);
+    expect(estPortrait34({ largeur: 0, hauteur: 800 })).toBe(false);
   });
 });
