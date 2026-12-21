@@ -10,6 +10,7 @@
  */
 import type { Article, Disponibilite, Origine, Priorite, Statut, TypeArticle } from './article';
 import { estNomSeul, nomDuFichier } from './cheminPhoto';
+import { cleCategorie, estNomDeMesure, valeurDeMesureValide, type MesureEnregistree, type ReferenceMesure } from './mesures';
 import type { RelevePrix, SourceReleve } from './releve';
 import { settings } from './settings';
 
@@ -17,8 +18,9 @@ export const FORMAT_SAUVEGARDE = 'closeta';
 /**
  * Version du contenu du fichier : numéro de la dernière migration qui a changé ce qu'il contient.
  * La migration 5 (brouillons, qui ne sont pas sauvegardés) ne la change pas (docs/SPEC.md, « Lot 4b »).
+ * La version 5 ajoute les mesures et les références (lot 5, étape 1, migration 6).
  */
-export const VERSION_SAUVEGARDE = 4;
+export const VERSION_SAUVEGARDE = 5;
 /** Plus ancienne version de sauvegarde jamais écrite (lot 3, étape 11). */
 const VERSION_SAUVEGARDE_MIN = 3;
 
@@ -30,6 +32,9 @@ export type Sauvegarde = {
   /** Pièces ; `imageLocale` y est un nom de fichier, présent dans `photos`, ou null. */
   articles: Article[];
   releves: RelevePrix[];
+  /** Mesures des pièces et références par catégorie (vides dans une sauvegarde d'avant la version 5). */
+  mesures: MesureEnregistree[];
+  references: ReferenceMesure[];
   /** Nom du fichier → photo encodée en base64. */
   photos: Record<string, string>;
 };
@@ -96,6 +101,9 @@ const copieReleve = (r: RelevePrix): RelevePrix => ({
   source: r.source,
 });
 
+const copieMesure = (m: MesureEnregistree): MesureEnregistree => ({ articleId: m.articleId, nom: m.nom, valeur: m.valeur });
+const copieReference = (r: ReferenceMesure): ReferenceMesure => ({ categorie: r.categorie, articleId: r.articleId, date: r.date });
+
 /**
  * Prépare la sauvegarde. `photos` : nom du fichier → contenu en base64, pour les photos lues sur le téléphone.
  * Une pièce dont la photo n'a pas pu être lue est sauvegardée sans photo locale (elle garde son image d'origine).
@@ -103,6 +111,8 @@ const copieReleve = (r: RelevePrix): RelevePrix => ({
 export function construireSauvegarde(entree: {
   articles: readonly Article[];
   releves: readonly RelevePrix[];
+  mesures?: readonly MesureEnregistree[];
+  references?: readonly ReferenceMesure[];
   photos: Readonly<Record<string, string>>;
   maintenant: Date;
 }): Sauvegarde {
@@ -121,6 +131,9 @@ export function construireSauvegarde(entree: {
     articles,
     // Un relevé sans sa pièce rendrait le fichier illisible à la restauration : il est écarté.
     releves: entree.releves.filter((r) => articles.some((a) => a.id === r.articleId)).map(copieReleve),
+    // Même règle pour les mesures et références : sans leur pièce, elles rendraient le fichier illisible.
+    mesures: (entree.mesures ?? []).filter((m) => articles.some((a) => a.id === m.articleId)).map(copieMesure),
+    references: (entree.references ?? []).filter((r) => articles.some((a) => a.id === r.articleId)).map(copieReference),
     photos,
   };
 }
@@ -228,6 +241,22 @@ function lireReleve(v: unknown, pieces: Set<string>): RelevePrix {
   };
 }
 
+function lireMesure(v: unknown, pieces: Set<string>): MesureEnregistree {
+  const m = objet(v);
+  const articleId = texte(m.articleId);
+  if (!pieces.has(articleId) || !estNomDeMesure(m.nom) || !valeurDeMesureValide(m.valeur)) throw new Illisible();
+  return { articleId, nom: m.nom, valeur: m.valeur };
+}
+
+function lireReference(v: unknown, pieces: Set<string>): ReferenceMesure {
+  const r = objet(v);
+  const articleId = texte(r.articleId);
+  const categorie = texte(r.categorie);
+  // La catégorie est écrite en minuscules, sans espaces autour (clé de cleCategorie).
+  if (!pieces.has(articleId) || cleCategorie(categorie) !== categorie) throw new Illisible();
+  return { categorie, articleId, date: date(r.date) };
+}
+
 const sansDoublon = (ids: string[]) => {
   if (new Set(ids).size !== ids.length) throw new Illisible();
 };
@@ -248,7 +277,8 @@ export function lireSauvegarde(contenu: string): Lecture {
     if (s.format !== FORMAT_SAUVEGARDE) throw new Illisible();
     if (typeof s.version !== 'number' || !Number.isInteger(s.version) || s.version < 1) throw new Illisible();
     if (s.version > VERSION_SAUVEGARDE) return { ok: false, raison: 'version_recente' };
-    // Les versions 3 et 4 ont été écrites ; une version 3 n'a pas le prix le plus bas observé (relu ensuite).
+    // Les versions 3, 4 et 5 ont été écrites ; une version 3 n'a pas le prix le plus bas observé (relu ensuite),
+    // une version 3 ou 4 n'a ni mesures ni références.
     if (s.version < VERSION_SAUVEGARDE_MIN) throw new Illisible();
 
     const photosBrutes = objet(s.photos);
@@ -264,6 +294,12 @@ export function lireSauvegarde(contenu: string): Lecture {
     const pieces = new Set(articles.map((a) => a.id));
     const releves = s.releves.map((r) => lireReleve(r, pieces));
     sansDoublon(releves.map((r) => r.id));
+    // Version 5 : mesures et références obligatoires dans le fichier ; avant : aucune.
+    if (s.version >= 5 && (!Array.isArray(s.mesures) || !Array.isArray(s.references))) throw new Illisible();
+    const mesures = s.version >= 5 ? (s.mesures as unknown[]).map((m) => lireMesure(m, pieces)) : [];
+    sansDoublon(mesures.map((m) => `${m.articleId}/${m.nom}`));
+    const references = s.version >= 5 ? (s.references as unknown[]).map((r) => lireReference(r, pieces)) : [];
+    sansDoublon(references.map((r) => r.categorie));
     const images = articles.flatMap((a) => (a.imageLocale ? [a.imageLocale] : []));
 
     const photos: Record<string, string> = {};
@@ -275,6 +311,8 @@ export function lireSauvegarde(contenu: string): Lecture {
       date: date(s.date),
       articles,
       releves,
+      mesures,
+      references,
       photos,
     };
     return { ok: true, sauvegarde, resume: resumeDe(sauvegarde) };

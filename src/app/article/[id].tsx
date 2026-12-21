@@ -14,6 +14,7 @@ import { PhotoArticle } from '@/components/PhotoArticle';
 import { PhotoPleinEcran } from '@/components/PhotoPleinEcran';
 import { Recadrage } from '@/components/Recadrage';
 import { RichText } from '@/components/RichText';
+import { SectionReference } from '@/components/SectionReference';
 import { enregistrerArticle, lireArticle, lireReleves, supprimerArticle } from '@/db/articles';
 import { appliquerLecture, aRelire, bandeauEpuise, disponibiliteAffichee, prixMinObserve, variationPrix } from '@/domain/actualisation';
 import { marquerAchete, remettreEnWishlist, type Article } from '@/domain/article';
@@ -330,6 +331,8 @@ export default function Fiche() {
             <Text style={[type.button, styles.texteLien]}>{texts.fiche.voirEnBoutique}</Text>
           </Pressable>
         ) : null}
+
+        {achete ? <SectionReference article={article} /> : null}
 
         <View style={styles.actions}>
           {achete ? null : <Bouton libelle={texts.fiche.acheter} onPress={acheter} />}

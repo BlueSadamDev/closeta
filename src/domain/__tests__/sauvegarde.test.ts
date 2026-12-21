@@ -1,5 +1,6 @@
 import { MIGRATIONS } from '@/db/migrations';
 
+import type { MesureEnregistree, ReferenceMesure } from '../mesures';
 import { articleFictif } from '../__fixtures__/articles';
 import type { RelevePrix } from '../releve';
 import {
@@ -38,12 +39,22 @@ const RELEVES: RelevePrix[] = [
   { id: 'r2', articleId: 'a', date: '2026-04-01T10:00:00.000Z', prix: 420, devise: 'EUR', disponibilite: 'en_stock', dispoTaille: 'epuise', source: 'relais' },
 ];
 
+// Mesures fictives : la chemise du Vestiaire (référence des chemises) et la veste de la Wishlist.
+const MESURES: MesureEnregistree[] = [
+  { articleId: 'v', nom: 'poitrine', valeur: 54 },
+  { articleId: 'v', nom: 'longueur', valeur: 72.5 },
+  { articleId: 'a', nom: 'poitrine', valeur: 57 },
+];
+const REFERENCES: ReferenceMesure[] = [{ categorie: 'chemise', articleId: 'v', date: '2026-03-02T10:00:00.000Z' }];
+
 const MAINTENANT = new Date('2026-11-24T15:00:00.000Z');
 
 const sauvegarde = () =>
   construireSauvegarde({
     articles: ARTICLES,
     releves: RELEVES,
+    mesures: MESURES,
+    references: REFERENCES,
     photos: { a: PHOTO_A, 'v-1732500000000': PHOTO_B },
     maintenant: MAINTENANT,
   });
@@ -56,10 +67,10 @@ const modifie = (changer: (s: Record<string, unknown>) => void) => {
 };
 
 describe('sauvegarde : écriture', () => {
-  it('suit la version du contenu du fichier (la migration 5, des brouillons, ne le change pas)', () => {
-    expect(VERSION_SAUVEGARDE).toBe(4);
-    expect(MIGRATIONS.length).toBe(5);
-    expect(sauvegarde()).toMatchObject({ format: 'closeta', version: 4, date: '2026-11-24T15:00:00.000Z' });
+  it('suit la version du contenu du fichier (la migration 6 des mesures la fait passer à 5)', () => {
+    expect(VERSION_SAUVEGARDE).toBe(5);
+    expect(MIGRATIONS.length).toBe(6);
+    expect(sauvegarde()).toMatchObject({ format: 'closeta', version: 5, date: '2026-11-24T15:00:00.000Z' });
   });
 
   it('nomme le fichier closeta-AAAA-MM-JJ.closeta', () => {
@@ -135,6 +146,56 @@ describe('sauvegarde : lecture', () => {
     if (lu.ok) {
       expect(lu.sauvegarde.articles.every((a) => a.prixMinObserve === null && a.datePrixMinObserve === null)).toBe(true);
     }
+  });
+
+  it('relit une sauvegarde de version 4 : ni mesures ni références', () => {
+    const v4 = modifie((s) => {
+      s.version = 4;
+      delete s.mesures;
+      delete s.references;
+    });
+    const lu = lireSauvegarde(v4);
+    expect(lu.ok && [lu.sauvegarde.mesures, lu.sauvegarde.references]).toEqual([[], []]);
+  });
+
+  it('refuse une version 5 sans mesures ou sans références', () => {
+    expect(lireSauvegarde(modifie((s) => delete s.mesures))).toEqual({ ok: false, raison: 'illisible' });
+    expect(lireSauvegarde(modifie((s) => delete s.references))).toEqual({ ok: false, raison: 'illisible' });
+  });
+
+  it.each([
+    ['une mesure d’une pièce absente', (m: Record<string, unknown>[]) => m.push({ articleId: 'zzz', nom: 'poitrine', valeur: 50 })],
+    ['une mesure au nom inconnu', (m: Record<string, unknown>[]) => m.push({ articleId: 'v', nom: 'tour_de_tete', valeur: 50 })],
+    ['une mesure nulle', (m: Record<string, unknown>[]) => m.push({ articleId: 'v', nom: 'epaules', valeur: 0 })],
+    ['une mesure énorme', (m: Record<string, unknown>[]) => m.push({ articleId: 'v', nom: 'epaules', valeur: 500 })],
+    ['une mesure en texte', (m: Record<string, unknown>[]) => m.push({ articleId: 'v', nom: 'epaules', valeur: '50' })],
+    ['une mesure en double', (m: Record<string, unknown>[]) => m.push({ articleId: 'v', nom: 'poitrine', valeur: 55 })],
+  ])('refuse %s', (_cas, ajouter) => {
+    const f = modifie((s) => ajouter(s.mesures as Record<string, unknown>[]));
+    expect(lireSauvegarde(f)).toEqual({ ok: false, raison: 'illisible' });
+  });
+
+  it.each([
+    ['une référence d’une pièce absente', { categorie: 'jean', articleId: 'zzz', date: '2026-03-02T10:00:00.000Z' }],
+    ['deux références pour une catégorie', { categorie: 'chemise', articleId: 'a', date: '2026-03-02T10:00:00.000Z' }],
+    ['une catégorie pas en minuscules', { categorie: 'Jean', articleId: 'a', date: '2026-03-02T10:00:00.000Z' }],
+    ['une référence sans date', { categorie: 'jean', articleId: 'a', date: 'hier' }],
+  ])('refuse %s', (_cas, reference) => {
+    const f = modifie((s) => (s.references as unknown[]).push(reference));
+    expect(lireSauvegarde(f)).toEqual({ ok: false, raison: 'illisible' });
+  });
+
+  it('écarte à l’écriture les mesures et références d’une pièce absente du fichier', () => {
+    const s = construireSauvegarde({
+      articles: ARTICLES,
+      releves: [],
+      mesures: [...MESURES, { articleId: 'fantome', nom: 'taille', valeur: 80 }],
+      references: [...REFERENCES, { categorie: 'jean', articleId: 'fantome', date: '2026-03-02T10:00:00.000Z' }],
+      photos: {},
+      maintenant: MAINTENANT,
+    });
+    expect(s.mesures).toEqual(MESURES);
+    expect(s.references).toEqual(REFERENCES);
   });
 
   it('refuse une version qui n’existe pas', () => {

@@ -1,4 +1,5 @@
 import type { Article } from '@/domain/article';
+import { cleCategorie } from '@/domain/mesures';
 import { versCheminDePhoto, versNomDePhoto } from '@/domain/cheminPhoto';
 import type { RelevePrix } from '@/domain/releve';
 
@@ -114,6 +115,9 @@ export async function enregistrerArticle(db: BaseArticles, a: Article, releve: R
     valeurs(a),
   );
   if (releve) await enregistrerReleve(db, releve);
+  // Une pièce n'est référence que tant qu'elle est au Vestiaire, dans la catégorie pour laquelle elle a été choisie.
+  const cle = a.statut === 'achete' ? cleCategorie(a.categorie) : null;
+  await db.runAsync('DELETE FROM reference WHERE article_id = ? AND (? IS NULL OR categorie <> ?)', [a.id, cle, cle]);
 }
 
 /**
@@ -127,6 +131,9 @@ export async function supprimerArticle(db: BaseArticles, id: string, maintenant:
     [date, id],
   );
   await db.runAsync('DELETE FROM releve_prix WHERE article_id = ?', [id]);
+  // Mesures et référence : données du téléphone, sans trace de suppression (jamais synchronisées).
+  await db.runAsync('DELETE FROM mesure WHERE article_id = ?', [id]);
+  await db.runAsync('DELETE FROM reference WHERE article_id = ?', [id]);
   await db.runAsync(
     `INSERT INTO suppression (id, "table", date) SELECT id, 'article', ? FROM article WHERE id = ?`,
     [date, id],

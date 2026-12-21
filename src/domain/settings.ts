@@ -78,6 +78,8 @@ export const settings = {
    * dernière modification ; enregistrés après une courte pause de saisie ; photos dans un dossier à part.
    */
   brouillons: { max: 10, dureeJours: 30, delaiEnregistrementMs: 800, dossier: 'brouillons' },
+  /** Mesures des pièces (docs/SPEC.md, « Lot 5 ») : en centimètres, de `min` à `max`, au `pas` près. */
+  mesures: { min: 1, max: 200, pas: 0.5 },
   /** Prise de vue guidée : marge entre le bord de l'aperçu et le cadre 3:4, en part de la largeur et de la hauteur. */
   cadreMarge: 0.06,
   /** Temps maximal d'attente de /identify (IA puis recherches Google enchaînées). */

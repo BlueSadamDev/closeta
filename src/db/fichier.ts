@@ -29,7 +29,7 @@ export type ResultatSauvegarde = 'partagee' | 'partage_indisponible' | 'echec';
 export async function sauvegarder(db: BaseSauvegarde, maintenant: Date = new Date()): Promise<ResultatSauvegarde> {
   try {
     if (!(await Sharing.isAvailableAsync())) return 'partage_indisponible';
-    const { articles, releves } = await lireTout(db);
+    const { articles, releves, mesures, references } = await lireTout(db);
     const photos: Record<string, string> = {};
     for (const a of articles) {
       if (!a.imageLocale) continue;
@@ -40,7 +40,7 @@ export async function sauvegarder(db: BaseSauvegarde, maintenant: Date = new Dat
         // Photo illisible : la pièce est sauvegardée sans photo locale.
       }
     }
-    const texte = ecrireSauvegarde(construireSauvegarde({ articles, releves, photos, maintenant }));
+    const texte = ecrireSauvegarde(construireSauvegarde({ articles, releves, mesures, references, photos, maintenant }));
     const fichier = new File(Paths.cache, nomDeSauvegarde(maintenant));
     if (fichier.exists) fichier.delete();
     fichier.create();
@@ -80,7 +80,7 @@ export async function remplacerParSauvegarde(db: BaseSauvegarde, s: Sauvegarde):
       photo.create();
       await photo.write(contenu, { encoding: 'base64' });
     }
-    await remplacerTout(db, s.articles, s.releves);
+    await remplacerTout(db, s.articles, s.releves, s.mesures, s.references);
   } catch {
     try {
       if (attente.exists) attente.delete();

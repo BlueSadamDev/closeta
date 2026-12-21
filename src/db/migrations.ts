@@ -123,4 +123,27 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    version: 6,
+    description: 'Mesures des pièces et pièces de référence par catégorie (lot 5, étape 1)',
+    // Pas de clé étrangère déclarée (comme releve_prix) : les lignes liées sont supprimées avec la pièce.
+    // mesure : une absente est une mesure inconnue. reference : une pièce du Vestiaire par catégorie (en minuscules).
+    sql: `
+      CREATE TABLE mesure (
+        article_id TEXT NOT NULL,
+        nom        TEXT NOT NULL CHECK (nom IN (
+          'poitrine', 'epaules', 'longueur', 'manche', 'taille', 'entrejambe', 'cuisse', 'bas_jambe',
+          'longueur_int', 'largeur_int'
+        )),
+        valeur     REAL NOT NULL CHECK (valeur > 0),
+        PRIMARY KEY (article_id, nom)
+      );
+      CREATE TABLE reference (
+        categorie  TEXT PRIMARY KEY NOT NULL,
+        article_id TEXT NOT NULL,
+        date       TEXT NOT NULL
+      );
+      CREATE INDEX reference_article ON reference (article_id);
+    `,
+  },
 ];

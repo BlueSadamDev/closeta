@@ -79,7 +79,60 @@ export const texts = {
   ecrans: {
     wishlist: 'Wishlist',
     vestiaire: 'Vestiaire',
+    mesures: 'Mes mesures',
     reglages: 'Réglages',
+  },
+
+  /** Mesures et pièces de référence (docs/SPEC.md, « Lot 5 », « Étape 1 »). */
+  mesures: {
+    titre: 'Mes mesures',
+    surTitre: 'MES RÉFÉRENCES',
+    /** Une pièce du Vestiaire par catégorie ; les mesures sont prises à plat, en centimètres. */
+    intro: 'Une pièce que tu portes bien par catégorie. *Mesure-la à plat*, en centimètres.',
+    vide: 'Aucune référence pour l’instant. *Ouvre une pièce du Vestiaire* et choisis-la comme référence.',
+    noms: {
+      poitrine: 'Poitrine',
+      epaules: 'Épaules',
+      longueur: 'Longueur',
+      manche: 'Manche',
+      taille: 'Taille',
+      entrejambe: 'Entrejambe',
+      cuisse: 'Cuisse',
+      bas_jambe: 'Bas de jambe',
+      longueur_int: 'Longueur intérieure',
+      largeur_int: 'Largeur intérieure',
+    },
+    /** Où mesurer, sous le nom de la mesure. */
+    aides: {
+      poitrine: 'À plat, d’aisselle à aisselle',
+      epaules: 'D’une couture d’épaule à l’autre',
+      longueur: 'Du haut de l’épaule au bas',
+      manche: 'De la couture d’épaule au poignet',
+      taille: 'À plat, d’un bord à l’autre de la ceinture',
+      entrejambe: 'De l’entrejambe au bas de la jambe',
+      cuisse: 'À plat, sous l’entrejambe',
+      bas_jambe: 'À plat, largeur du bas de la jambe',
+      longueur_int: 'Du talon au bout, à l’intérieur',
+      largeur_int: 'À l’endroit le plus large, à l’intérieur',
+    },
+    exemple: 'en cm',
+    mesureRefusee: 'De 1 à 200 cm, au demi-centimètre près.',
+    aCompleter: 'À compléter',
+    /** Section de la fiche d'une pièce du Vestiaire. */
+    sectionFiche: 'Ma référence',
+    referencePour: (categorie: string) => `Référence · ${categorie}`,
+    definir: 'Définir comme ma référence',
+    modifier: 'Modifier les mesures',
+    retirer: 'Retirer de mes références',
+    choisirCategorie: 'Choisis une catégorie pour en faire ta référence.',
+    categorieLibre: 'Cette catégorie n’a pas de mesures. *Choisis-en une* de la liste pour en faire ta référence.',
+    /** Écran de saisie. */
+    titreSaisie: (categorie: string) => `Référence · ${categorie}`,
+    enregistrer: 'Enregistrer',
+    annuler: 'Annuler',
+    introuvable: 'Cette pièce n’est plus là. *Retourne à ton Vestiaire*.',
+    nonVestiaire: 'Seule une pièce du Vestiaire peut être une référence.',
+    echec: 'Les mesures n’ont pas été enregistrées. *Réessaie*.',
   },
 
   priorites: {
@@ -140,6 +193,16 @@ export const texts = {
       titre: 'Remettre dans la Wishlist ?',
       message: 'Elle quitte ton Vestiaire.',
       confirmer: 'Remettre',
+    },
+    remplacerReference: {
+      titre: 'Remplacer ta référence ?',
+      message: (nom: string) => `« ${nom} » est aujourd’hui ta référence pour cette catégorie. Elle sera remplacée.`,
+      confirmer: 'Remplacer',
+    },
+    retirerReference: {
+      titre: 'Retirer cette référence ?',
+      message: 'La pièce reste dans ton Vestiaire, avec ses mesures.',
+      confirmer: 'Retirer',
     },
     suppression: {
       titre: 'Supprimer cette pièce ?',
