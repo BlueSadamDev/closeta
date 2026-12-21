@@ -2,6 +2,7 @@ import { chercherAlternatives, DemandeInvalide, lireDemande } from './alternativ
 import { adresseCatalogue, type BaseD1, Catalogue } from './catalogue';
 import { extraireAvecTailles } from './extract';
 import { fournisseurRecherche } from './fournisseur';
+import { estFamilleGuide, LectureIndisponible, lireGuideTailles } from './guide';
 import type { IA } from './ia';
 import { lireGenre, type Genre } from './genre';
 import { clePhoto, estJpeg, identifiantValide, identifier, QuotaAtteint, RechercheIndisponible, type Stockage } from './identify';
@@ -19,7 +20,7 @@ import {
   revoquerInstallation,
 } from './installations';
 import { normaliserCode, nouveauCode } from './invitations';
-import { CLE_GLOBALE, type EspaceQuota, lireJuridiction, lireLimite, lireLimiteInstallation, objetQuota, QuotaInstallation } from './quota';
+import { CLE_GLOBALE, type EspaceQuota, lireJuridiction, lireLimite, lireLimiteGuides, lireLimiteInstallation, objetQuota, QuotaInstallation } from './quota';
 import { settings } from './settings';
 import { estErreur, indicateurs, routeDuJournal, type EntreeJournal } from './supervision';
 import { urlPublique } from './url';
@@ -54,6 +55,8 @@ export interface Env {
   SERPAPI_LIMITE_MOIS?: string;
   /** Seuil mensuel par installation (vide : même seuil que le global). */
   SERPAPI_LIMITE_INSTALLATION?: string;
+  /** Lectures de guides des tailles par installation et par mois (wrangler.toml ; vide : réglage par défaut). */
+  GUIDES_LIMITE_MOIS?: string;
   /** Version minimale de l'app (vide : aucune exigence). */
   VERSION_APP_MIN?: string;
   /** Juridiction des données gardées par le Durable Object (« eu ») ; vide : aucune. */
@@ -80,6 +83,8 @@ export type CodeErreur =
   | 'photo_refusee'
   | 'recherche_indisponible'
   | 'quota_atteint'
+  | 'guides_atteint'
+  | 'lecture_indisponible'
   | 'mise_a_jour_requise'
   | 'installation_inconnue'
   | 'invitation_invalide';
@@ -289,6 +294,26 @@ async function routeAlternatives(requete: Request, env: Env, installation: Insta
 }
 
 /**
+ * POST /guide-tailles?famille=haut|bas|chaussures : lit le tableau d'un guide des tailles (photo JPEG de la boutique).
+ * Rien n'est gardé : ni l'image, ni le résultat, ni catalogue ; seule la lecture est comptée (par installation).
+ */
+async function routeGuideTailles(requete: Request, env: Env, installation: Installation): Promise<Response> {
+  const famille = new URL(requete.url).searchParams.get('famille');
+  if (!estFamilleGuide(famille)) return erreur('requete_invalide', 400);
+  const photo = await lirePhoto(requete);
+  if (!photo) return erreur('photo_refusee', 400);
+  if (!(await quotaDe(env).reserverGuide(installation.id, lireLimiteGuides(env.GUIDES_LIMITE_MOIS)))) {
+    return erreur('guides_atteint', 429);
+  }
+  try {
+    return json(await lireGuideTailles(env.AI, photo, famille));
+  } catch (e) {
+    if (e instanceof LectureIndisponible) return erreur('lecture_indisponible', 502);
+    throw e;
+  }
+}
+
+/**
  * GET /photo/<id> : la photo déposée le temps de la recherche, lue par Google Lens.
  * Sans jeton (Lens ne peut pas en envoyer) : l'identifiant de 64 caractères aléatoires est impossible
  * à deviner, et la photo est supprimée dès la fin de la recherche.
@@ -443,7 +468,7 @@ async function routeVersion(env: Env): Promise<Response> {
 }
 
 /** Routes de l'app ; servies sous /v1/…, les adresses sans préfixe restent des alias pour les anciens APK. */
-const ROUTES_APP = ['POST /extract', 'POST /identify', 'POST /alternatives', 'GET /quota', 'GET /version'];
+const ROUTES_APP = ['POST /extract', 'POST /identify', 'POST /alternatives', 'POST /guide-tailles', 'GET /quota', 'GET /version'];
 
 /** Durable Object du compteur SerpApi : la classe doit être exportée par le Worker. */
 export { Quota } from './quotaObjet';
@@ -533,5 +558,6 @@ async function traiter(requete: Request, env: Env): Promise<Response> {
   if (chemin === '/version') return routeVersion(env);
   if (chemin === '/alternatives') return routeAlternatives(requete, env, installation);
   if (chemin === '/identify') return routeIdentify(requete, env, installation);
+  if (chemin === '/guide-tailles') return routeGuideTailles(requete, env, installation);
   return routeExtract(requete, env);
 }

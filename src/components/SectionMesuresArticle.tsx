@@ -24,6 +24,7 @@ import { colors, spacing, type } from '@/theme';
 import { Bouton } from './Bouton';
 import { ChampsMesures, type SaisiesMesures } from './ChampsMesures';
 import { Etiquette } from './Etiquette';
+import { LectureGuide } from './LectureGuide';
 import { LignesMesures } from './LignesMesures';
 import { RichText } from './RichText';
 
@@ -119,6 +120,14 @@ export function SectionMesuresArticle({ article }: { article: Article }) {
             <RichText style={[type.body, styles.discret]}>
               {article.taille?.trim() ? t.boutiqueIntroTaille(article.taille.trim()) : t.boutiqueIntro}
             </RichText>
+            <LectureGuide
+              famille={famille}
+              taille={article.taille}
+              onPropose={(proposees) => {
+                setSaisies(proposees);
+                setInvalides([]);
+              }}
+            />
             <ChampsMesures
               famille={famille}
               saisies={saisies}

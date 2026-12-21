@@ -80,6 +80,11 @@ export const settings = {
   brouillons: { max: 10, dureeJours: 30, delaiEnregistrementMs: 800, dossier: 'brouillons' },
   /** Mesures des pièces (docs/SPEC.md, « Lot 5 ») : en centimètres, de `min` à `max`, au `pas` près ; un écart de moins de `seuilIdentique` cm est dit « identique ». */
   mesures: { min: 1, max: 200, pas: 0.5, seuilIdentique: 1 },
+  /**
+   * Lecture d'un guide des tailles (docs/SPEC.md, « Lot 5 », « Étape 3 ») : photo moins réduite que celle de
+   * /identify, pour que les chiffres restent lisibles ; temps d'attente de la route ; lignes gardées au plus.
+   */
+  guide: { photoMax: 1600, timeoutMs: 30_000, taillesMax: 20, tailleMax: 20 },
   /** Prise de vue guidée : marge entre le bord de l'aperçu et le cadre 3:4, en part de la largeur et de la hauteur. */
   cadreMarge: 0.06,
   /** Temps maximal d'attente de /identify (IA puis recherches Google enchaînées). */

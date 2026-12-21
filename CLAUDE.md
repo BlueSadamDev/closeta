@@ -35,6 +35,7 @@
 - Le relais refuse toute requête sans jeton valide (en-tête `Authorization`) et limite le débit à 30 requêtes par minute.
 - `/extract` n'accepte que des URL `https` publiques (pas d'adresse IP locale ou privée).
 - Le relais ne conserve **aucune donnée personnelle** (depuis le lot 4, étape 2). Il garde les installations (empreintes des jetons) et les compteurs de quota, et un **catalogue anonyme** dans Cloudflare D1 (produits, prix observés, résultats de recherche, aux durées de `relay/src/settings.ts`). Jamais dans le catalogue : identifiant d'installation, jeton, adresse IP, lien entre une recherche et la personne qui l'a faite, photo (seulement son empreinte SHA-256, comme clé), copie d'image de boutique (seulement son adresse). Photos pour Google Lens : dépôt temporaire dans Cloudflare R2, supprimé juste après la recherche.
+- `POST /v1/guide-tailles` (lot 5) ne reçoit que l'image d'un guide des tailles de boutique et le nom d'une famille de mesures ; il ne garde ni l'image ni le résultat (ni catalogue, ni D1, ni R2). Jamais les mesures, la taille ou les références de l'utilisateur.
 - Ne jamais créer ni modifier toi-même un secret Cloudflare : donner la commande exacte à l'utilisateur.
 
 ## Règles de l'app
@@ -112,7 +113,7 @@ Une étape = une branche, validée sur l'APK de développement ; **un seul APK d
 Une étape = une branche, validée sur l'APK de développement ; **un seul APK de production testé**, à l'étape 4 (version 1.3.0, même exception de fusion qu'au lot 3). Une seule piste, étapes dans l'ordre. Détail et décisions validées le 21 décembre 2026 : docs/SPEC.md, « Lot 5 — Bien tailler ». Les mesures et références restent sur le téléphone (jamais envoyées au relais ni au catalogue) ; une mesure non publiée est « inconnue », jamais devinée.
 1. Mes mesures et références : migration 6 (tables `mesure` et `reference`), « Définir comme ma référence » sur la fiche du Vestiaire, écran « Mes mesures » (menu), sauvegarde `.closeta` en version 5.
 2. Mesures d'un article et écart : saisie à la main des mesures de la boutique (Wishlist), écart par mesure et phrase de synthèse par rapport à la référence de la catégorie.
-3. Lecture d'un guide des tailles par l'IA (facultative) : route `POST /v1/guide-tailles`, photo du guide seule envoyée, résultat vérifié par l'utilisateur, jamais bloquant.
+3. Lecture d'un guide des tailles par l'IA (facultative) : route `POST /v1/guide-tailles`, photo du guide seule envoyée, résultat vérifié par l'utilisateur, jamais bloquant ; 20 lectures par installation et par mois.
 4. Production : vérifications complètes, version 1.3.0, APK publié en release `v1.3.0`, mise à jour de la confidentialité, test unique par l'utilisateur.
 
 ## Lots suivants

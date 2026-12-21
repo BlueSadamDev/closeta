@@ -63,6 +63,9 @@ crons = ["0 3 * * *"]
 SERPAPI_LIMITE_MOIS = "250"
 # Seuil mensuel par installation ; vide = même seuil que le global (le global reste la limite dure).
 SERPAPI_LIMITE_INSTALLATION = ""
+# Lectures de guides des tailles par installation et par mois (POST /v1/guide-tailles, IA Cloudflare) ;
+# au seuil, la route répond « guides_atteint » et la saisie à la main reste possible. Aucun plafond global.
+GUIDES_LIMITE_MOIS = "20"
 # Version minimale de l'app (ex. "1.1.0") ; vide = aucune exigence. Une app plus ancienne reçoit
 # « mise_a_jour_requise » (HTTP 426). Les APK d'avant l'étape 9 n'envoient pas leur version.
 VERSION_APP_MIN = ""

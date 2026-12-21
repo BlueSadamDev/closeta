@@ -39,6 +39,9 @@ export function moisAvant(mois: string, n: number): string {
 export const cleQuota = (mois: string, installation?: string) =>
   installation ? `serpapi:${mois}:${installation}` : `serpapi:${mois}`;
 
+/** Clé de la case d'une installation pour les lectures de guides des tailles (jamais confondue avec un identifiant). */
+export const cleGuide = (installation: string) => `guide:${installation}`;
+
 /** Clé de la case globale dans la table `compteur`. */
 export const CLE_GLOBALE = 'global';
 
@@ -46,6 +49,12 @@ export const CLE_GLOBALE = 'global';
 export function lireLimite(texte: string | undefined): number {
   const n = Number(texte);
   return Number.isInteger(n) && n >= 0 && texte?.trim() !== '' ? n : settings.limiteSerpApiDefaut;
+}
+
+/** Lectures de guides par installation et par mois (GUIDES_LIMITE_MOIS) ; absent ou illisible → réglage par défaut. */
+export function lireLimiteGuides(texte: string | undefined): number {
+  const n = Number(texte);
+  return Number.isInteger(n) && n >= 0 && texte !== undefined && texte.trim() !== '' ? n : settings.limiteGuidesDefaut;
 }
 
 /** Seuil par installation (SERPAPI_LIMITE_INSTALLATION) ; absent ou illisible → même seuil que le global. */
@@ -76,6 +85,7 @@ export type Utilises = { mois: string; utilises: Record<string, number> };
 /** Ce que le Worker demande au Durable Object `Quota` (appels à distance, d'où les promesses). */
 export interface ObjetQuota {
   reserver(installation: string, limites: Limites): Promise<boolean>;
+  reserverGuide(installation: string, limite: number): Promise<boolean>;
   etat(installation: string, limites: Limites): Promise<EtatQuotaInstallation>;
   utilises(installations: string[]): Promise<Utilises>;
 }
@@ -168,6 +178,14 @@ export class RegistreQuota {
     if (this.lire(mois, installation) >= limites.installation) return false;
     this.ajouter(mois, CLE_GLOBALE, 1);
     this.ajouter(mois, installation, 1);
+    return true;
+  }
+
+  /** Réserve une lecture de guide des tailles : false (sans rien compter) si l'installation est au seuil. */
+  reserverGuide(mois: string, installation: string, limite: number): boolean {
+    const cle = cleGuide(installation);
+    if (this.lire(mois, cle) >= limite) return false;
+    this.ajouter(mois, cle, 1);
     return true;
   }
 

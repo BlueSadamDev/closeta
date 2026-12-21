@@ -85,6 +85,16 @@ export const settings = {
   /** Longueur maximale du nom d'une installation (« Téléphone de Léa »). */
   nomInstallationMax: 40,
 
+  // --- /guide-tailles (lecture d'un guide des tailles, docs/SPEC.md, « Lot 5 », « Étape 3 ») ---
+  /** Lectures par installation et par mois si wrangler.toml n'en donne pas (variable GUIDES_LIMITE_MOIS). */
+  limiteGuidesDefaut: 20,
+  /** Temps maximal accordé à l'IA pour lire un guide (l'app attend 30 s au total). */
+  delaiGuideMs: 25_000,
+  /** Lignes de tailles gardées au plus, et plage de mesures plausibles (en cm). */
+  taillesGuideMax: 20,
+  mesureMin: 1,
+  mesureMax: 200,
+
   // --- /identify (ajout par photo) ---
   /** Poids maximal de la photo reçue (l'app l'envoie réduite à 1024 px, bien en dessous). */
   tailleMaxPhoto: 2_000_000,

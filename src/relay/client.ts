@@ -5,6 +5,8 @@ import { File, UploadType } from 'expo-file-system';
 
 import { demandeAlternatives, lireAlternatives, type ResultatAlternatives } from '@/domain/alternatives';
 import { genrePourRelais } from '@/domain/genre';
+import { lireReponseGuide, type ResultatGuide } from '@/domain/guide';
+import type { Famille } from '@/domain/mesures';
 import type { Article } from '@/domain/article';
 import { lireExtraction, type ResultatExtraction } from '@/domain/lien';
 import { lireVersionPubliee as lireReponseVersion, type VersionPubliee } from '@/domain/miseAJour';
@@ -147,6 +149,36 @@ export async function identifier(photo: string, jeton: string): Promise<Resultat
     return lireIdentification(reponse.status, corps);
   } catch {
     return lireIdentification(null, null);
+  } finally {
+    clearTimeout(minuteur);
+  }
+}
+
+/**
+ * Envoie la photo d'un guide des tailles (JPEG déjà réduite) au relais /guide-tailles pour en lire le tableau.
+ * Seule l'image part, avec le nom de la famille de mesures cherchées : jamais les mesures, la taille ou les
+ * références de l'utilisateur. Ne lève jamais d'exception : un échec est renvoyé comme résultat.
+ */
+export async function lireGuideTailles(photo: string, famille: Famille, jeton: string): Promise<ResultatGuide> {
+  if (!jeton) return { ok: false, raison: 'jeton_absent' };
+  let minuteur: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const envoi = new File(photo).createUploadTask(await adresse(`/guide-tailles?famille=${famille}`), {
+      httpMethod: 'POST',
+      uploadType: UploadType.BINARY_CONTENT,
+      headers: entetesRelais(await identite(jeton), { 'Content-Type': 'image/jpeg' }),
+    });
+    minuteur = setTimeout(() => envoi.cancel(), settings.guide.timeoutMs);
+    const reponse = await envoi.uploadAsync();
+    let corps: unknown = null;
+    try {
+      corps = JSON.parse(reponse.body);
+    } catch {
+      corps = null;
+    }
+    return lireReponseGuide(reponse.status, corps, famille);
+  } catch {
+    return lireReponseGuide(null, null, famille);
   } finally {
     clearTimeout(minuteur);
   }
