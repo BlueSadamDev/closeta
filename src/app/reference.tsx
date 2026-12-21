@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Bouton } from '@/components/Bouton';
 import { BoutonIcone } from '@/components/BoutonIcone';
-import { Champ, Saisie } from '@/components/Champ';
+import { ChampsMesures, type SaisiesMesures } from '@/components/ChampsMesures';
 import { Entete } from '@/components/Entete';
 import { Etiquette } from '@/components/Etiquette';
 import { RichText } from '@/components/RichText';
@@ -24,8 +24,6 @@ import {
 import { texts } from '@/domain/texts';
 import { colors, spacing, type } from '@/theme';
 
-type Saisies = Partial<Record<NomMesure, string>>;
-
 /**
  * Saisie des mesures d'une pièce du Vestiaire et désignation comme référence de sa catégorie
  * (docs/SPEC.md, « Lot 5 », « Étape 1 »). Un champ laissé vide reste une mesure à compléter.
@@ -35,7 +33,7 @@ export default function Reference() {
   const db = useSQLiteContext();
   // undefined = en cours de lecture, null = introuvable.
   const [article, setArticle] = useState<Article | null | undefined>(undefined);
-  const [saisies, setSaisies] = useState<Saisies>({});
+  const [saisies, setSaisiesMesures] = useState<SaisiesMesures>({});
   const [invalides, setInvalides] = useState<NomMesure[]>([]);
   const [echec, setEchec] = useState(false);
   const [enCours, setEnCours] = useState(false);
@@ -47,9 +45,9 @@ export default function Reference() {
       if (a) {
         const mesures = await lireMesures(db, a.id);
         if (!actif) return;
-        const lues: Saisies = {};
+        const lues: SaisiesMesures = {};
         for (const nom of MESURES_PAR_FAMILLE[familleDe(a.type, a.categorie) ?? 'haut']) lues[nom] = saisieDeMesure(mesures[nom]);
-        setSaisies(lues);
+        setSaisiesMesures(lues);
       }
       setArticle(a);
     });
@@ -128,19 +126,12 @@ export default function Reference() {
           </Text>
           <RichText style={[type.body, styles.intro]}>{texts.mesures.intro}</RichText>
 
-          {MESURES_PAR_FAMILLE[famille].map((nom) => (
-            <Champ key={nom} libelle={texts.mesures.noms[nom]} erreur={invalides.includes(nom) ? texts.mesures.mesureRefusee : undefined}>
-              <Text style={[type.body, styles.aide]}>{texts.mesures.aides[nom]}</Text>
-              <Saisie
-                value={saisies[nom] ?? ''}
-                onChangeText={(v) => setSaisies((s) => ({ ...s, [nom]: v }))}
-                placeholder={texts.mesures.exemple}
-                keyboardType="decimal-pad"
-                enErreur={invalides.includes(nom)}
-                accessibilityLabel={texts.mesures.noms[nom]}
-              />
-            </Champ>
-          ))}
+          <ChampsMesures
+            famille={famille}
+            saisies={saisies}
+            invalides={invalides}
+            onChange={(nom, v) => setSaisiesMesures((s) => ({ ...s, [nom]: v }))}
+          />
 
           {echec ? <RichText style={[type.body, styles.echec]}>{texts.mesures.echec}</RichText> : null}
 
@@ -161,7 +152,6 @@ const styles = StyleSheet.create({
   titre: { color: colors.ink, marginTop: 6 },
   piece: { color: colors.inkMuted },
   intro: { color: colors.ink, marginTop: 16 },
-  aide: { color: colors.inkMuted, fontSize: 13, lineHeight: 18, marginTop: 2 },
   echec: { color: colors.danger, marginTop: 16 },
   boutons: { marginTop: 32, gap: 12 },
   message: { flex: 1, justifyContent: 'center', paddingHorizontal: spacing.screen },

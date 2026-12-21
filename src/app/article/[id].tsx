@@ -2,7 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Bouton } from '@/components/Bouton';
@@ -14,6 +14,7 @@ import { PhotoArticle } from '@/components/PhotoArticle';
 import { PhotoPleinEcran } from '@/components/PhotoPleinEcran';
 import { Recadrage } from '@/components/Recadrage';
 import { RichText } from '@/components/RichText';
+import { SectionMesuresArticle } from '@/components/SectionMesuresArticle';
 import { SectionReference } from '@/components/SectionReference';
 import { enregistrerArticle, lireArticle, lireReleves, supprimerArticle } from '@/db/articles';
 import { appliquerLecture, aRelire, bandeauEpuise, disponibiliteAffichee, prixMinObserve, variationPrix } from '@/domain/actualisation';
@@ -225,7 +226,8 @@ export default function Fiche() {
         gauche={<BoutonIcone nom="retour" libelle={texts.accessibilite.retour} onPress={retour} />}
         droite={<BoutonIcone nom="crayon" libelle={texts.fiche.modifier} onPress={() => router.push(`/formulaire?id=${article.id}`)} />}
       />
-      <ScrollView contentContainerStyle={styles.contenu}>
+      <KeyboardAvoidingView behavior="padding" style={styles.ecran}>
+      <ScrollView contentContainerStyle={styles.contenu} keyboardShouldPersistTaps="handled">
         {bandeau ? (
           <Pressable
             accessibilityRole="button"
@@ -333,6 +335,7 @@ export default function Fiche() {
         ) : null}
 
         {achete ? <SectionReference article={article} /> : null}
+        {enWishlist ? <SectionMesuresArticle article={article} /> : null}
 
         <View style={styles.actions}>
           {achete ? null : <Bouton libelle={texts.fiche.acheter} onPress={acheter} />}
@@ -359,6 +362,7 @@ export default function Fiche() {
           <Bouton libelle={texts.fiche.supprimer} variante="danger" onPress={supprimer} />
         </View>
       </ScrollView>
+      </KeyboardAvoidingView>
       {photo ? (
         <PhotoPleinEcran uri={photo} visible={photoAgrandie} onFermer={() => setPhotoAgrandie(false)} onRecadrer={ouvrirRecadrage} />
       ) : null}

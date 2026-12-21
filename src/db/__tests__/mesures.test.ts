@@ -54,6 +54,17 @@ describe('mesures en base', () => {
   });
 });
 
+describe('mesures d’une pièce de la Wishlist', () => {
+  it('passent avec la pièce quand elle est achetée', async () => {
+    const db = await basePrete();
+    await enregistrerArticle(db, articleFictif({ id: 'w1', categorie: 'Jean', statut: 'souhaite' }));
+    await enregistrerMesures(db, 'w1', { taille: 40, cuisse: 31 });
+    await enregistrerArticle(db, articleFictif({ id: 'w1', categorie: 'Jean', statut: 'achete' }));
+    expect(await lireMesures(db, 'w1')).toEqual({ taille: 40, cuisse: 31 });
+    expect(await lireReferences(db)).toEqual([]);
+  });
+});
+
 describe('références en base', () => {
   it('une seule référence par catégorie : la nouvelle remplace l’ancienne', async () => {
     const db = await basePrete();
