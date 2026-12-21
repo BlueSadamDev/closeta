@@ -108,8 +108,15 @@ Une étape = une branche, validée sur l'APK de développement ; **un seul APK d
 3. Brouillons : gardés au fil de la saisie, question en quittant, reprise dans la feuille d'ajout (10 au plus, 30 jours) ; migration 5 (table `brouillon`), absents de la sauvegarde `.closeta` (version 4 gardée), effacés par une restauration. **Terminée, fusionnée via la PR #46** : brouillon enregistré au fil de la saisie (photos dans `brouillons/`), « Garder le brouillon / Effacer » en quittant, section « BROUILLONS · N » de la feuille d'ajout (reprendre, effacer), ménage au démarrage, migration 5, sauvegarde inchangée (version 4), effacés par une restauration.
 4. Production : vérifications complètes, version 1.2.0, APK publié en release `v1.2.0`, test unique par l'utilisateur. **Terminée, fusionnée via la PR #47** : vérifications complètes, aucun secret ajouté, version 1.2.0, APK de production publié en release `v1.2.0`.
 
+## Découpage en étapes (lot 5 : Bien tailler)
+Une étape = une branche, validée sur l'APK de développement ; **un seul APK de production testé**, à l'étape 4 (version 1.3.0, même exception de fusion qu'au lot 3). Une seule piste, étapes dans l'ordre. Détail et décisions validées le 21 décembre 2026 : docs/SPEC.md, « Lot 5 — Bien tailler ». Les mesures et références restent sur le téléphone (jamais envoyées au relais ni au catalogue) ; une mesure non publiée est « inconnue », jamais devinée.
+1. Mes mesures et références : migration 6 (tables `mesure` et `reference`), « Définir comme ma référence » sur la fiche du Vestiaire, écran « Mes mesures » (menu), sauvegarde `.closeta` en version 5.
+2. Mesures d'un article et écart : saisie à la main des mesures de la boutique (Wishlist), écart par mesure et phrase de synthèse par rapport à la référence de la catégorie.
+3. Lecture d'un guide des tailles par l'IA (facultative) : route `POST /v1/guide-tailles`, photo du guide seule envoyée, résultat vérifié par l'utilisateur, jamais bloquant.
+4. Production : vérifications complètes, version 1.3.0, APK publié en release `v1.3.0`, mise à jour de la confidentialité, test unique par l'utilisateur.
+
 ## Lots suivants
-Lots 5 à 7 (bien tailler, plan d'achat, style) : voir [docs/ROADMAP.md](docs/ROADMAP.md). Chaque lot sera détaillé dans docs/SPEC.md avant son développement. Architecture, coûts et passage à plusieurs utilisateurs : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), à lire avant toute évolution du relais.
+Lots 6 et 7 (plan d'achat, style) : voir [docs/ROADMAP.md](docs/ROADMAP.md). Chaque lot sera détaillé dans docs/SPEC.md avant son développement. Architecture, coûts et passage à plusieurs utilisateurs : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), à lire avant toute évolution du relais.
 
 Tenir ces listes à jour : marquer chaque étape « terminée, fusionnée via la PR #n » avec une ligne de résumé.
 
