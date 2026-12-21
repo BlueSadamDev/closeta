@@ -607,6 +607,8 @@ export const texts = {
       'Le relais lit les pages des boutiques et lance les recherches. Il garde seulement le nom de ton installation et le nombre de tes recherches du mois.',
       'Il tient aussi un catalogue anonyme des pièces et des prix observés, *sans lien avec toi*.',
       'Une photo envoyée passe par Google Lens, via SerpApi, puis elle est *effacée du relais*.',
+      'Tes mesures et tes pièces de référence ne quittent *jamais ton téléphone*.',
+      'Lire un guide des tailles est facultatif : seule *l’image du guide* est envoyée, lue puis oubliée.',
       'Aucune publicité, aucune statistique, aucun suivi.',
     ],
     lire: 'Lire le document complet',

@@ -1,6 +1,6 @@
 # ClosetA — Registre des activités de traitement
 
-> **Version 1, validée le 25 novembre 2026.** Établi le 24 novembre 2026 (lot 4, étape 8) au format de l'article 30.1 du RGPD, à partir du code relu sur `main`, décisions de l'utilisateur intégrées. Détail et justifications : [CONFIDENTIALITE.md](CONFIDENTIALITE.md). Les mentions **[à vérifier]** et **[prévu]** ont le même sens que dans ce document.
+> **Version 2, mise à jour le 21 décembre 2026 (lot 5 : fiche 4).** Version 1 validée le 25 novembre 2026. Établi le 24 novembre 2026 (lot 4, étape 8) au format de l'article 30.1 du RGPD, à partir du code relu sur `main`, décisions de l'utilisateur intégrées. Détail et justifications : [CONFIDENTIALITE.md](CONFIDENTIALITE.md). Les mentions **[à vérifier]** et **[prévu]** ont le même sens que dans ce document.
 
 ## Responsable du traitement
 
@@ -13,7 +13,7 @@
 | Champ | Relais Cloudflare de ClosetA et données qu'il garde. Les données rangées sur les téléphones n'y figurent pas : l'administrateur n'y a pas accès, chaque utilisateur les gère seul. |
 | Applicabilité | Registre tenu volontairement. Il devient utile dès que le relais sert à d'autres personnes que l'administrateur (sinon, exemption domestique, art. 2.2.c). |
 
-Trois fiches : **1. Relais** (lecture des pages, recherches visuelles, quota), **2. Catalogue partagé** (lot 4), **3. Installations et invitations**.
+Quatre fiches : **1. Relais** (lecture des pages, recherches visuelles, quota), **2. Catalogue partagé** (lot 4), **3. Installations et invitations**, **4. Lecture d'un guide des tailles** (lot 5).
 
 ---
 
@@ -66,3 +66,21 @@ Trois fiches : **1. Relais** (lecture des pages, recherches visuelles, quota), *
 | Durées de conservation | Installation et empreinte du jeton : tant que l'installation est active, effacées à la révocation. Compteurs : mois en cours et mois précédent. Invitation (empreinte du code, nom prévu, dates) : 7 jours au plus, effacée dès son utilisation ou son annulation. |
 | Mesures de sécurité | Jetons de 32 octets aléatoires, montrés une seule fois (QR affiché une fois) ; seule l'empreinte est gardée ; révocation effective en moins d'une minute ; jeton d'administration distinct, limité en débit ; lien d'invitation sans jeton ; code de 40 bits tirés au hasard, à usage unique garanti (vérification et effacement en une seule opération), 5 essais par minute et par IP. |
 | Exercice des droits | Accès : l'administrateur communique la fiche de l'installation et ses compteurs. Rectification du nom : révoquer puis recréer. Effacement : révocation, qui efface la fiche et l'empreinte du jeton. |
+
+---
+
+## Fiche 4 — Lecture d'un guide des tailles (lot 5, étape 3)
+
+| Rubrique | Contenu |
+| --- | --- |
+| Date de création / mise à jour | 21 décembre 2026 |
+| Finalités | Proposer, à la demande de l'utilisateur, les mesures publiées par une boutique en lisant la photo de son guide des tailles (`POST /v1/guide-tailles`) ; la saisie à la main reste toujours possible. |
+| Base légale | Intérêt légitime (art. 6.1.f) : fournir le service demandé par l'utilisateur, le sécuriser, maîtriser son coût. |
+| Personnes concernées | Utilisateurs de ClosetA. Indirectement, toute personne qui figurerait sur la photo malgré le rappel « sans personne ». |
+| Catégories de données | **Contenu de la requête** : image du guide des tailles d'une boutique (JPEG, 1600 px au plus, 2 Mo au plus) ; nom d'une famille de mesures (haut, bas, chaussures). **Technique** : comme la fiche 1 (empreinte du jeton, adresse IP en mémoire pour la limite de débit, version de l'app). **Comptage** : nombre de lectures du mois, par installation. **Jamais envoyés** : mesures de l'utilisateur, taille choisie, pièces de référence (elles restent sur le téléphone). |
+| Données sensibles | Aucune attendue. Les mesures de l'utilisateur ne passent pas par le relais. Risque résiduel : une photo montrant une personne. Mesure : rappel « sans personne » avant la photo. |
+| Destinataires | Administrateur du relais (compteurs seulement). Sous-traitant : Cloudflare (Workers AI, qui lit l'image). Aucun tiers de recherche : ni SerpApi, ni Google. |
+| Transferts hors UE | Comme la fiche 1 pour Cloudflare, États-Unis : DPF UE–États-Unis, clauses types en secours **[à vérifier : inscription active]**. |
+| Durées de conservation | Image et résultat : **non conservés** (ni catalogue, ni D1, ni R2). Compteur des lectures : mois en cours et mois précédent (Durable Object `Quota`). Limite de débit : environ une minute en mémoire. |
+| Mesures de sécurité | HTTPS ; jeton obligatoire ; 30 requêtes par minute par installation ; photo refusée au-delà de 2 Mo ; famille vérifiée avant tout appel à l'IA ; 20 lectures par installation et par mois ; test qui vérifie qu'aucun dépôt n'est fait dans R2 ; journaux sans donnée personnelle (route en modèle, statut, durée). |
+| Analyse d'impact (AIPD) | Non requise : pas de données sensibles, pas de profilage, pas de conservation. |
