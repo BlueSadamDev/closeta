@@ -1,6 +1,6 @@
 # ClosetA — Confidentialité
 
-> **Version 1, validée le 25 novembre 2026.** Rédigé le 24 novembre 2026 (lot 4, étape 8) à partir du code relu sur `main` : app (`src/`), relais (`relay/src/`, `relay/wrangler.toml`) et workflows. Décisions de l'utilisateur intégrées le 24 novembre 2026 (voir aussi docs/SPEC.md, « Lot 4 », « Décisions de confidentialité »). Les mentions **[à vérifier]** signalent une information qui ne vient pas du code (engagements d'un fournisseur) et qui n'a pas pu être confirmée sur la source officielle. Les mentions **[prévu]** décrivent une mesure décidée, pas encore en place dans le code.
+> **Version 2, mise à jour le 21 décembre 2026 (lot 5 : mesures et lecture d'un guide des tailles).** Version 1 validée le 25 novembre 2026. Rédigé le 24 novembre 2026 (lot 4, étape 8) à partir du code relu sur `main` : app (`src/`), relais (`relay/src/`, `relay/wrangler.toml`) et workflows. Décisions de l'utilisateur intégrées le 24 novembre 2026 (voir aussi docs/SPEC.md, « Lot 4 », « Décisions de confidentialité »). Les mentions **[à vérifier]** signalent une information qui ne vient pas du code (engagements d'un fournisseur) et qui n'a pas pu être confirmée sur la source officielle. Les mentions **[prévu]** décrivent une mesure décidée, pas encore en place dans le code.
 
 Ce document décrit les données que ClosetA traite, pourquoi, où, combien de temps et avec qui. Il couvre trois lieux :
 
@@ -41,13 +41,14 @@ Ces données restent sur le téléphone. L'administrateur du relais n'y a pas ac
 | Historique des prix | Table `releve_prix` | Prix et disponibilité relevés pour une pièce, avec leur date et leur source. |
 | Traces de suppression | Table `suppression` | Identifiant de la ligne supprimée, nom de la table, date. Sert à la sauvegarde (pas de contenu de la pièce). |
 | Photos | Dossier privé de l'app | Photos prises par l'utilisateur et images des boutiques copiées. Elles sont réencodées en JPEG par l'app (`expo-image-manipulator`) et demandées sans EXIF (`exif: false`). **[à vérifier sur une vraie photo : absence de position GPS dans le fichier rangé]** |
+| Mesures et pièces de référence (lot 5) | Tables `mesure` et `reference` | Mesures en centimètres d'une pièce (poitrine, épaules, longueur, manche, taille, entrejambe, cuisse, bas de jambe, longueur et largeur intérieures) et pièce du Vestiaire choisie comme référence de sa catégorie. Ce sont des mesures de **vêtements**, prises à plat, pas des mesures du corps. **Jamais envoyées au relais.** |
 | Coffre du téléphone (`expo-secure-store`, chiffré par Android) | Keystore Android | Jeton du relais, jeton d'administration (s'il est saisi), adresse du relais, identifiant d'installation (UUID tiré au hasard au premier lancement), réglage « Je cherche pour ». |
 
 **Notes libres et photos** : l'utilisateur peut y mettre ce qu'il veut, y compris des données personnelles. L'app ne les envoie jamais au relais, sauf la photo dans les cas décrits au § 3.
 
 **Détourage des photos (Vestiaire)** : il se fait **sur le téléphone**, avec Google ML Kit (Subject Segmentation, fourni par les services Google Play). La photo ne quitte pas le téléphone pour ce traitement. Selon la page de Google, ML Kit collecte des informations sur l'appareil (fabricant, modèle, version d'Android, accélérateurs disponibles) pour du diagnostic et des statistiques d'usage. Ces données sont envoyées à Google en HTTPS, Google agissant comme responsable de son propre traitement. **[à vérifier : liste exacte des données pour Subject Segmentation]**
 
-**Sauvegarde manuelle** : la section « Sauvegarde » des Réglages crée un fichier `.closeta` (pièces, relevés, suppressions, photos, sans aucun jeton ni identifiant d'installation). L'utilisateur choisit où l'envoyer (feuille de partage d'Android). La destination est sous sa seule responsabilité.
+**Sauvegarde manuelle** : la section « Sauvegarde » des Réglages crée un fichier `.closeta` (pièces, relevés, suppressions, photos, **mesures et références**, sans aucun jeton ni identifiant d'installation). Depuis la version 1.3.0, le fichier est en version 5 : il se restaure avec l'app 1.3.0 ou plus récente, pas avec une version plus ancienne. L'utilisateur choisit où l'envoyer (feuille de partage d'Android). La destination est sous sa seule responsabilité.
 
 **Sauvegarde automatique d'Android : désactivée** (`android.allowBackup: false` dans `app.json`, depuis l'étape 8 du lot 4). Android ne copie donc ni la base, ni les photos, ni le coffre dans la sauvegarde du compte Google. Les APK construits avant cette étape laissaient la valeur par défaut d'Expo (`true`) : la base et les photos pouvaient y être copiées si l'utilisateur avait activé la sauvegarde Google ; le coffre en était exclu par `expo-secure-store`.
 
@@ -76,6 +77,8 @@ Cloudflare reçoit aussi, comme pour toute requête web, l'**adresse IP** du té
 | Coller un lien, partage Android, relecture du prix d'une fiche de plus de 24 h | Adresse de la page produit | Lit la page (12 s au plus), en extrait nom, marque, prix, devise, image, disponibilité. N'accepte que des adresses `https` publiques. | La boutique. Elle reçoit une requête venant de Cloudflare, pas du téléphone, avec un cookie de localisation fixe (`localization=FR; cart_currency=EUR`). |
 | Par photo (`/identify`) | Photo JPEG (1024 px au plus, 2 Mo au plus), genre recherché | 1) Fait décrire la photo par l'IA de Cloudflare. 2) Dépose la photo dans Cloudflare R2 sous une adresse aléatoire de 64 caractères, la fait chercher par Google Lens via SerpApi, puis **la supprime dès la fin de la recherche**. 3) Lance une recherche Google Shopping avec la description. | Cloudflare (Workers AI, R2), SerpApi, Google |
 | Voir des alternatives (`/alternatives`) | Nom, marque, catégorie, couleur et genre de la pièce ; adresse de l'image de la boutique **ou**, à défaut, la photo du téléphone ; adresse de la pièce à exclure | Lens sur l'image (photo déposée puis supprimée comme ci-dessus), puis recherche Google Shopping construite avec nom, marque, catégorie, couleur et genre | SerpApi, Google, Cloudflare R2 |
+| Lire les mesures sur la page de la boutique (`/mesures-page`, 1.3.1) | L'adresse de la page et le nom d'une famille de mesures. **Jamais** les mesures, la taille ou les références de l'utilisateur. | Lit la page et renvoie son tableau de tailles s'il y en a un, sans IA. **Ne garde rien.** | Aucun |
+| Lire un guide des tailles (`/guide-tailles`, lot 5, facultatif) | **L'image du guide des tailles d'une boutique** (JPEG, 1600 px au plus, 2 Mo au plus) et le nom d'une famille de mesures (haut, bas ou chaussures). **Jamais** les mesures de l'utilisateur, sa taille ou ses références. | Fait lire le tableau par l'IA de Cloudflare (Workers AI) et renvoie les tailles et leurs mesures en centimètres. **Ne garde ni l'image ni le résultat** : ni catalogue, ni D1, ni R2. Seule la lecture est comptée, par installation (20 par mois par défaut). | Cloudflare (Workers AI) |
 | Recherches ce mois (`/quota`) | Aucune donnée en plus des en-têtes | Lit le compteur du mois | — |
 | Installations (administrateur seulement) | Jeton d'administration, nom donné à la nouvelle installation | Crée, liste ou révoque une installation | — |
 | QR de configuration | Rien n'est envoyé : le QR est affiché et lu de téléphone à téléphone. Il contient l'adresse du relais et le **jeton en clair**, d'où la mise en garde affichée. | — | — |
@@ -189,6 +192,9 @@ Personne d'autre ne reçoit de données : pas de régie publicitaire, pas d'outi
 | Pages lues, liens, descriptions IA (aujourd'hui) | Non conservés |
 | Installation (nom, dates, état) et empreinte de jeton | Tant que l'installation est active ; effacées à la révocation |
 | Compteurs de quota | Mois en cours et mois précédent |
+| Mesures et références sur le téléphone | Jusqu'à leur suppression par l'utilisateur ou la désinstallation de l'app |
+| Image d'un guide des tailles envoyée au relais (lot 5) | Non conservée : lue au passage par l'IA, puis oubliée |
+| Compteur des lectures de guides (lot 5) | Mois en cours et mois précédent, avec les autres compteurs |
 | Limite de débit (IP, installation) | Environ une minute, en mémoire |
 | Catalogue : page produit / Shopping / Lens | 24 h / 7 jours / 30 jours |
 | Catalogue : historique des prix | Sans limite (données de pièces, pas de personnes) |
@@ -264,3 +270,7 @@ Consultées le 24 novembre 2026 (en plus du code) :
 - Cloudflare, Workers AI, utilisation des données : https://developers.cloudflare.com/workers-ai/platform/privacy/
 - Google, ML Kit, informations pour la section « Sécurité des données » : https://developers.google.com/ml-kit/android-data-disclosure
 - SerpApi, documents juridiques (non consultables depuis la session de rédaction) : https://serpapi.com/legal
+
+
+## Sauvegarde chiffrée (1.3.2)
+Si tu choisis « avec mot de passe », le fichier de sauvegarde est chiffré (AES-256) par un mot de passe que tu choisis et qui n'est jamais enregistré. Il contient alors aussi ton jeton et l'adresse du relais. Sans le mot de passe, personne (toi compris) ne peut le lire. Sans mot de passe, le fichier ne contient ni jeton ni adresse.

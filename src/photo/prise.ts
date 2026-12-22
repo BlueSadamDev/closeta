@@ -13,8 +13,11 @@ export type SourcePhoto = 'camera' | 'galerie';
 
 export type Prise = { ok: true; uri: string } | { ok: false; raison: 'annule' | 'camera_refusee' | 'illisible' };
 
-/** Ouvre l'appareil photo ou la galerie, puis renvoie la photo réduite (JPEG, 1024 px au plus). */
-export async function prendrePhoto(source: SourcePhoto): Promise<Prise> {
+/**
+ * Ouvre l'appareil photo ou la galerie, puis renvoie la photo réduite (JPEG, 1024 px au plus ; `maxDimension` pour
+ * une photo qui doit rester lisible, comme le guide des tailles).
+ */
+export async function prendrePhoto(source: SourcePhoto, maxDimension: number = settings.photoMaxDimension): Promise<Prise> {
   try {
     if (source === 'camera') {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
@@ -29,7 +32,7 @@ export async function prendrePhoto(source: SourcePhoto): Promise<Prise> {
     if (!photo) return { ok: false, raison: 'annule' };
 
     const travail = ImageManipulator.manipulate(photo.uri);
-    const taille = reduction(photo.width, photo.height, settings.photoMaxDimension);
+    const taille = reduction(photo.width, photo.height, maxDimension);
     if (taille) travail.resize(taille);
     const image = await travail.renderAsync();
     const reduite = await image.saveAsync({ format: SaveFormat.JPEG, compress: settings.photoCompression });

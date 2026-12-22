@@ -203,4 +203,13 @@ describe('migration 3 : photos rangées par leur nom, table suppression', () => 
     expect(colonnes.map((c) => c.name)).toEqual(['id', 'table', 'date']);
     expect(() => db.brute.exec(`INSERT INTO suppression (id, "table", date) VALUES ('x', 'photo', '2026-01-01')`)).toThrow();
   });
+
+  it('crée les tables mesure et reference (lot 5), sans toucher aux pièces', async () => {
+    const db = baseDeTest();
+    await migrer(db);
+    const noms = (table: string) => (db.brute.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+    expect(noms('mesure')).toEqual(['article_id', 'nom', 'valeur']);
+    expect(noms('reference')).toEqual(['categorie', 'article_id', 'date']);
+    expect(noms('article')).toEqual(CHAMPS_DE_LA_SPEC);
+  });
 });

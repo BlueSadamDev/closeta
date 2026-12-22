@@ -127,6 +127,11 @@ export class Quota extends DurableObject<EnvQuota> implements ObjetQuota, ObjetI
     return this.registre.reserver(mois, installation, limites);
   }
 
+  async reserverGuide(installation: string, limite: number): Promise<boolean> {
+    const mois = await this.moisPret();
+    return this.registre.reserverGuide(mois, installation, limite);
+  }
+
   async etat(installation: string, limites: Limites): Promise<EtatQuotaInstallation> {
     const mois = await this.moisPret();
     return this.registre.etat(mois, installation, limites);

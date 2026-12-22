@@ -1,6 +1,6 @@
 # ClosetA — Spécification (lot 1 Wishlist, lot 2 Vestiaire)
 
-Version du 22 novembre 2026 (lot 2 ajouté, tri et vue par marque). Copie de travail de la spec rédigée dans claude.ai : en cas d'écart, signaler et proposer la mise à jour. Lots suivants (3 à 7) : voir [ROADMAP.md](ROADMAP.md).
+Version du 21 décembre 2026 (lot 5 « Bien tailler » ajouté en fin de document). Copie de travail de la spec rédigée dans claude.ai : en cas d’écart, signaler et proposer la mise à jour. Lots suivants (6 et 7) : voir [ROADMAP.md](ROADMAP.md).
 
 ## Vision et périmètre
 
@@ -672,3 +672,110 @@ Vérifications complètes (expo-doctor, lint, tsc, jest), version **1.2.0** dans
 ### Hors lot 4b
 
 Brouillon d'une modification, brouillons synchronisés ou sauvegardés, retour à la photo d'origine après recadrage, rotation et retouche de la photo, habillage d'une photo de la Wishlist, partage d'une image (et non d'un lien) vers ClosetA.
+
+## Lot 5 — Bien tailler
+
+Lot d'usage, détaillé le 21 décembre 2026. But : savoir, avant d'acheter, **comment une pièce va tailler par rapport à une pièce que je porte déjà bien**. Je désigne dans mon Vestiaire une pièce de référence par catégorie, je saisis ses mesures ; sur une pièce de la Wishlist, je saisis les mesures publiées par la boutique ; l'app affiche l'écart (« 3 cm plus ample à la poitrine »). Chaque étape a sa branche et sa PR, validée sur l'APK de développement ; **un seul APK de production** est testé, à la dernière étape (version **1.3.0**), avec la même exception de fusion qu'aux lots 3, 4 et 4b.
+
+Décisions validées par l'utilisateur le 21 décembre 2026 :
+
+- **Mesures** : 4 par famille de pièces, en **centimètres seulement**, prises **à plat sur le vêtement**.
+- **Références** : **une seule pièce de référence par catégorie** (Jean, Veste, Baskets…), choisie dans le Vestiaire, changeable à tout moment.
+- **Corps** : pas de mesures du corps dans ce lot (on compare une pièce à une pièce).
+- **Saisie** : sur la fiche (« Définir comme ma référence » dans le Vestiaire, mesures de l'article dans la Wishlist) et un écran « Mes mesures » dans le menu.
+- **Guide des tailles de la boutique** : saisie à la main d'abord ; lecture par l'IA (photo ou capture) ensuite, facultative.
+- **Affichage de l'écart** : une ligne par mesure, plus une phrase de synthèse.
+
+À confirmer (question restée sans réponse) : l'ordre des étapes ci-dessous (4 étapes, dont la production).
+
+### Mesures par famille
+
+| Famille | Catégories | Mesures (cm) |
+| --- | --- | --- |
+| Haut | Haut, Chemise, Pull, Maille, Veste, Manteau | Poitrine (à plat, d'aisselle à aisselle), Épaules, Longueur, Manche |
+| Bas | Pantalon, Jean | Taille (à plat), Entrejambe, Cuisse, Bas de jambe |
+| Chaussures | toutes (type `chaussures`) | Longueur intérieure, Largeur intérieure |
+
+- La famille se déduit de la catégorie et du type de la pièce (règle de `src/domain/`, testée). **Catégorie libre ou absente : pas de comparaison**, l'app propose de choisir une catégorie de la liste.
+- Une mesure vide est **inconnue** : rien n'est jamais deviné ni calculé à partir d'une autre. Les mesures déjà saisies ne sont pas modifiées quand la catégorie change de famille (elles sont gardées, mais ne s'affichent plus tant que la famille ne correspond pas).
+- Valeurs : nombre positif, au demi-centimètre près, de 1 à 200 cm (limites dans `settings.ts`).
+
+### Étapes
+
+1. **Mes mesures et références** (app seulement). Migration 6 ; bouton « Définir comme ma référence » sur la fiche d'une pièce du Vestiaire (famille reconnue seulement), qui ouvre la saisie de ses 4 mesures (ou 2 pour les chaussures) ; écran « Mes mesures » (nouvelle ligne du menu) : une ligne par catégorie ayant une référence (photo, nom, mesures), avec « Modifier » et « Retirer » (retirer ne touche pas à la pièce) ; une nouvelle référence dans une catégorie qui en a déjà une la **remplace après confirmation**. Retirer la pièce du Vestiaire ou la supprimer retire sa référence. Sauvegarde `.closeta` version 5. *Fait le 21 décembre 2026* : règles dans `src/domain/mesures.ts` (famille, lecture d'une mesure, vérification de la saisie), base dans `src/db/mesures.ts` (migration 6, tables `mesure` et `reference`), écran `src/app/reference.tsx` (saisie et désignation, confirmation avant de remplacer), écran `src/app/mesures.tsx` (« Mes mesures », ligne du menu entre Vestiaire et Réglages), section « Ma référence » de la fiche (`SectionReference`). Une pièce perd sa référence en quittant le Vestiaire ou en changeant de catégorie (ses mesures sont gardées). Le contrôle des textes (`textGuard`) interdisant le mot « inconnue », une mesure non saisie s'affiche **« À compléter »**.
+2. **Mesures d'un article et écart** (app seulement). Sur la fiche d'une pièce de la Wishlist (famille reconnue) : section « Mesures de la boutique » à saisir à la main (pour la taille visée), puis section « Par rapport à ma référence » : une ligne par mesure (« Poitrine · 3 cm plus ample »), phrase de synthèse en tête. Sans référence dans la catégorie : invitation à en choisir une. Une mesure inconnue d'un côté ou de l'autre : « Manche · inconnue » (pas d'écart). Écart sous 1 cm (réglage) : « identique ». Les mesures d'une pièce achetée passent avec elle au Vestiaire ; « Remettre dans la Wishlist » les garde.
+   *Fait le 21 décembre 2026* : calcul dans `src/domain/ecart.ts` (testé ; réglage `mesures.seuilIdentique`), section `SectionMesuresArticle` de la fiche d'une pièce de la Wishlist : la saisie se fait **sur la fiche elle-même** (champs qui remplacent les lignes, « Enregistrer » ou « Annuler »), sans écran séparé. Sans mesure de largeur comparable (seulement des longueurs), pas de phrase de synthèse : les lignes parlent d'elles-mêmes. Aucune migration : la table `mesure` sert aux deux cas.
+3. **Lecture d'un guide des tailles par l'IA** (relais et app, **facultatif**). Bouton « Lire un guide des tailles » sur la section des mesures : photo ou capture du tableau de la boutique (appareil ou galerie, permissions déjà en place). Le relais renvoie le tableau (taille → mesures) ; l'app propose la ligne correspondant à la taille de la pièce, **l'utilisateur vérifie et corrige avant d'enregistrer** (une valeur lue reste « proposée » jusqu'à validation). Un échec, un guide illisible ou un quota atteint ne bloque rien : message court, saisie à la main toujours possible. Aucune lecture de la page de la boutique n'est ajoutée.
+   *Fait le 21 décembre 2026* : relais `relay/src/guide.ts` (consigne et schéma stricts, lecture de la réponse), route `POST /v1/guide-tailles?famille=…` (JPEG de 2 Mo au plus, 25 s d'attente pour l'IA), compteur `guide:<installation>` dans le Durable Object `Quota` (variable `GUIDES_LIMITE_MOIS`, 20 par défaut, réponse `guides_atteint` au seuil, aucun plafond global), `lecture_indisponible` (502) si l'IA échoue ; un guide illisible donne `{ tailles: [] }`. App : règles dans `src/domain/guide.ts` (réponse, choix de la ligne, champs proposés arrondis au demi-centimètre), appel dans `src/relay/client.ts`, bloc « Guide des tailles » (`LectureGuide`) dans la saisie des mesures de la fiche, photo de 1 600 px au plus. Non vérifié sur un vrai guide : le relais doit d'abord être remis en ligne (workflow de mise en ligne), puis testé sur le téléphone.
+4. **Production** : vérifications complètes, version 1.3.0, APK de production publié en release `v1.3.0`, test unique par l'utilisateur ; le bandeau « Nouvelle version disponible » doit l'annoncer. Mise à jour de `docs/CONFIDENTIALITE.md` et `docs/REGISTRE.md` (voir « Confidentialité »).
+
+### Calcul de l'écart (`src/domain/`, testé sur données fictives)
+
+- Pour chaque mesure de la famille : écart = mesure de l'article − mesure de la référence, en cm.
+- Valeur absolue inférieure au seuil (1 cm, `settings`) : « identique » ; sinon « N cm plus ample / plus étroit » (poitrine, épaules, taille, cuisse, bas de jambe, largeur), « plus long / plus court » (longueur, manche, entrejambe, longueur intérieure). Le texte de chaque cas est dans `src/domain/texts/`.
+- Mesure absente d'un côté : « inconnue », exclue de la synthèse.
+- Synthèse : plus ample / plus étroit / identique selon le sens des écarts connus de largeur (poitrine, épaules, taille, cuisse, bas de jambe, largeur) ; si les écarts vont dans des sens opposés : « Coupe différente ». Moins de 2 mesures comparables : « Trop peu de mesures pour comparer. »
+- Seule la catégorie exacte de la référence sert à comparer (casse ignorée).
+
+### Base du téléphone (migration 6)
+
+Deux tables, sans clé étrangère déclarée (comme `releve_prix` : les lignes liées sont supprimées explicitement avec la pièce) :
+
+| Table | Champs |
+| --- | --- |
+| `mesure` | `article_id`, `nom` (identifiant de la mesure : `poitrine`, `epaules`, `longueur`, `manche`, `taille`, `entrejambe`, `cuisse`, `bas_jambe`, `longueur_int`, `largeur_int`), `valeur` (cm, réel > 0), clé `(article_id, nom)`. Absente = inconnue. |
+| `reference` | `categorie` (clé, en minuscules), `article_id` (pièce du Vestiaire), `date` |
+
+- Une mesure vaut pour la pièce qui la porte : celles de la boutique (Wishlist) et celles de la référence (Vestiaire) sont dans la même table, une pièce n'a qu'un jeu de mesures.
+- Un jeu de mesures lu est vérifié par une fonction de `src/domain/` (nom connu, valeur dans les limites) ; une ligne invalide est ignorée.
+- Supprimer une pièce supprime ses mesures et sa référence ; changer le statut d'une référence vers la Wishlist retire la référence.
+
+### Sauvegarde `.closeta`
+
+**Oui, les mesures entrent dans le fichier** : sinon un téléphone perdu ferait perdre le travail de saisie. Conséquences :
+
+- Le fichier passe en **version 5** (`mesures` et `references` ajoutés). Un fichier de version 3 ou 4 reste lisible (sans mesures).
+- Un fichier de version 5 n'est **pas lisible par la 1.2.0 ou plus ancienne** (message « version récente » déjà prévu) : mettre l'app à jour avant de restaurer.
+- Les mesures sont des données de l'utilisateur, dans un fichier qu'il garde ou partage lui-même, comme ses pièces et ses prix ; aucun jeton, aucune adresse de relais, aucun identifiant d'installation n'y entre, comme avant.
+- Une restauration remplace aussi les mesures et les références (remplacement complet).
+- Tests : lecture d'un fichier version 4, aller-retour version 5, mesures invalides rejetées.
+
+### Relais (étape 3 seulement)
+
+- Nouvelle route `POST /v1/guide-tailles` : reçoit **la photo du guide** (tableau de la boutique) et renvoie le tableau lu (liste de lignes : taille, mesures par identifiant, en cm). Même contrôle d'accès, même limite de débit et mêmes journaux sans donnée personnelle que les autres routes.
+- **Ce qui part vers le relais : l'image du guide de la boutique, et rien d'autre.** Jamais la taille choisie, jamais les mesures de l'utilisateur, jamais ses références. Le relais ne garde ni l'image ni le résultat : **rien dans le catalogue partagé**, rien dans D1, pas de photo déposée dans R2 (l'image est lue au passage par l'IA Cloudflare Workers AI).
+- La lecture ne consomme pas le quota SerpApi ; elle a sa propre limite par installation (réglage du relais, à fixer avant l'étape).
+- Une mesure que l'IA ne lit pas clairement est renvoyée vide (inconnue), jamais estimée ; les pouces, s'ils figurent seuls, ne sont pas convertis (colonne ignorée : cm seulement).
+- Test du relais sur des guides fictifs (`relay/test/fixtures/`).
+
+### Confidentialité
+
+- Mesures et références restent **uniquement sur le téléphone** (et dans le fichier `.closeta` que l'utilisateur exporte lui-même) : jamais envoyées au relais, jamais dans le catalogue partagé.
+- Étape 4 : `docs/CONFIDENTIALITE.md` et `docs/REGISTRE.md` ajoutent le traitement « lecture d'un guide des tailles » (image de boutique envoyée au relais pour lecture, non conservée) et précisent que les mesures ne quittent pas le téléphone ; écran « Confidentialité » mis à jour dans le même sens.
+- Le rappel « sans personne » des écrans photo s'applique aussi à la photo d'un guide (pas de visage).
+
+### Dépendances et permissions
+
+Aucune nouvelle dépendance, aucune nouvelle permission Android (appareil photo et galerie déjà en place). Le relais change à l'étape 3 seulement. Tous les textes passent par `src/domain/texts/` (`textGuard.test.ts` reste vert) ; la charte de DESIGN.md s'applique (pas d'arrondi, filets fins, « à compléter » pour une information manquante dans les formulaires, « inconnue » dans la comparaison).
+
+### Critères d'acceptation
+
+- [ ] Depuis la fiche d'une pièce du Vestiaire, je la définis comme référence de sa catégorie et je saisis ses mesures ; l'écran « Mes mesures » la liste
+- [ ] Une nouvelle référence dans une catégorie qui en a déjà une demande confirmation puis remplace l'ancienne ; « Retirer » ne supprime pas la pièce
+- [ ] Une catégorie libre ou absente ne propose aucune comparaison et dit comment en choisir une
+- [ ] Sur une pièce de la Wishlist, je saisis les mesures de la boutique et je vois l'écart par mesure et la phrase de synthèse, « identique » sous 1 cm
+- [ ] Une mesure non saisie est affichée « inconnue » et n'entre pas dans la synthèse ; rien n'est jamais deviné
+- [ ] Les mesures survivent à « Je l'ai acheté » et à « Remettre dans la Wishlist » ; supprimer une pièce supprime ses mesures et sa référence
+- [ ] Une sauvegarde `.closeta` contient les mesures et les références (version 5), se restaure à l'identique, et un fichier de version 4 reste lisible
+- [ ] Étape 3 : un guide lu est proposé puis vérifié avant enregistrement ; un échec, un guide illisible ou un quota atteint laisse la saisie à la main intacte
+- [ ] Aucune mesure ni référence n'apparaît dans une requête vers le relais ni dans le catalogue partagé (test du relais et lecture du client)
+- [ ] Les tests des règles nouvelles (famille, validation, écart, synthèse, lecture de la sauvegarde) sont verts
+
+### Hors lot 5
+
+Mesures du corps et recommandation de taille à partir d'un tableau « corps », plusieurs références par catégorie, conversion des pouces, tableau de plusieurs tailles gardé sur la pièce, mesures partagées dans le catalogue, saisie des mesures dans le formulaire d'ajout, comparaison avec une pièce autre que la référence, alerte « taille épuisée mais voisine disponible ».
+
+### Lot 5, retours d'usage (22 décembre 2026)
+- « Mes mesures » propose les pièces du Vestiaire à mesurer (choix d'une pièce, puis saisie des dimensions).
+- Fiche Wishlist : bouton « Lire sur la page de la boutique » : le relais (`POST /v1/mesures-page`, sans IA, rien de gardé) cherche un tableau de tailles dans la page ; les mesures de la taille de la pièce remplissent les champs, que l'utilisateur vérifie. Page sans tableau lisible : « À compléter », saisie à la main.
+- Sauvegarde chiffrée (version 1.3.2, validée le 22 décembre 2026) : choix « AVEC MOT DE PASSE » dans Réglages › Sauvegarde. Le fichier `.closeta` devient une enveloppe `closeta-chiffre` (scrypt + AES-256-GCM, `@noble/ciphers` et `@noble/hashes`, JavaScript pur) qui contient la sauvegarde ordinaire, le jeton et l'adresse du relais. À la restauration, l'app demande le mot de passe et remet jeton et adresse dans le coffre. Mot de passe perdu = fichier illisible, sans recours. Sans mot de passe : fichier ordinaire, sans jeton, comme avant.

@@ -10,13 +10,16 @@
  * Si l'app est interrompue pendant l'étape 3, elle la termine au démarrage suivant (terminerRestauration).
  */
 import { Directory, File, Paths } from 'expo-file-system';
+import { getRandomBytes } from 'expo-crypto';
 import * as Sharing from 'expo-sharing';
 
 import { nomDuFichier } from '@/domain/cheminPhoto';
+import { chiffrer, dechiffrer, estChiffree } from '@/domain/chiffrement';
 import { construireSauvegarde, ecrireSauvegarde, lireSauvegarde, nomDeSauvegarde, type Lecture, type Sauvegarde } from '@/domain/sauvegarde';
 import { settings } from '@/domain/settings';
 import { effacerToutesLesPhotosBrouillons } from '@/photo/brouillon';
 import { dossierImages } from '@/relay/image';
+import { enregistrerAdresse, enregistrerJeton, lireAdresse, lireJeton } from '@/relay/jeton';
 
 import { lireTout, remplacerTout, type BaseSauvegarde } from './sauvegarde';
 
@@ -26,10 +29,15 @@ const dossierRestauration = () => new Directory(Paths.document, settings.sauvega
 export type ResultatSauvegarde = 'partagee' | 'partage_indisponible' | 'echec';
 
 /** Prépare le fichier de sauvegarde et le propose au partage Android (Drive, mail, fichiers…). */
-export async function sauvegarder(db: BaseSauvegarde, maintenant: Date = new Date()): Promise<ResultatSauvegarde> {
+export async function sauvegarder(
+  db: BaseSauvegarde,
+  maintenant: Date = new Date(),
+  /** Mot de passe : le fichier est alors chiffré et contient le jeton et l'adresse du relais. Sans : ni jeton ni chiffrement. */
+  motDePasse: string | null = null,
+): Promise<ResultatSauvegarde> {
   try {
     if (!(await Sharing.isAvailableAsync())) return 'partage_indisponible';
-    const { articles, releves } = await lireTout(db);
+    const { articles, releves, mesures, references } = await lireTout(db);
     const photos: Record<string, string> = {};
     for (const a of articles) {
       if (!a.imageLocale) continue;
@@ -40,7 +48,12 @@ export async function sauvegarder(db: BaseSauvegarde, maintenant: Date = new Dat
         // Photo illisible : la pièce est sauvegardée sans photo locale.
       }
     }
-    const texte = ecrireSauvegarde(construireSauvegarde({ articles, releves, photos, maintenant }));
+    let texte = ecrireSauvegarde(construireSauvegarde({ articles, releves, mesures, references, photos, maintenant }));
+    if (motDePasse !== null) {
+      const jeton = await lireJeton();
+      const adresse = await lireAdresse();
+      texte = await chiffrer({ sauvegarde: texte, jeton: jeton || null, adresse }, motDePasse, getRandomBytes(16), getRandomBytes(12));
+    }
     const fichier = new File(Paths.cache, nomDeSauvegarde(maintenant));
     if (fichier.exists) fichier.delete();
     fichier.create();
@@ -52,8 +65,12 @@ export async function sauvegarder(db: BaseSauvegarde, maintenant: Date = new Dat
   }
 }
 
+/** Jeton et adresse du relais trouvés dans une sauvegarde chiffrée. */
+export type Acces = { jeton: string | null; adresse: string | null };
+export type Choisie = ({ chiffree?: undefined } & (Lecture & { acces: Acces | null })) | { chiffree: string };
+
 /** Ouvre le sélecteur de fichiers d'Android, lit et vérifie le fichier choisi. null si rien n'est choisi. */
-export async function choisirSauvegarde(): Promise<Lecture | null> {
+export async function choisirSauvegarde(): Promise<Choisie | null> {
   let fichier: File;
   try {
     const choix = await File.pickFileAsync({ mimeTypes: '*/*' });
@@ -63,14 +80,26 @@ export async function choisirSauvegarde(): Promise<Lecture | null> {
     return null;
   }
   try {
-    return lireSauvegarde(await fichier.text());
+    const texte = await fichier.text();
+    if (estChiffree(texte)) return { chiffree: texte };
+    return { ...lireSauvegarde(texte), acces: null };
   } catch {
-    return { ok: false, raison: 'illisible' };
+    return { ok: false, raison: 'illisible', acces: null };
   }
 }
 
+/** Déchiffre une sauvegarde chiffrée avec le mot de passe, puis la vérifie comme une sauvegarde ordinaire. */
+export async function ouvrirSauvegardeChiffree(
+  texte: string,
+  motDePasse: string,
+): Promise<(Lecture & { acces: Acces | null }) | { ok: false; raison: 'mot_de_passe' }> {
+  const d = await dechiffrer(texte, motDePasse);
+  if (!d.ok) return d.raison === 'mot_de_passe' ? { ok: false, raison: 'mot_de_passe' } : { ok: false, raison: d.raison, acces: null };
+  return { ...lireSauvegarde(d.contenu.sauvegarde), acces: { jeton: d.contenu.jeton, adresse: d.contenu.adresse } };
+}
+
 /** Remplace toutes les données du téléphone par la sauvegarde (déjà vérifiée). Renvoie false si rien n'a changé. */
-export async function remplacerParSauvegarde(db: BaseSauvegarde, s: Sauvegarde): Promise<boolean> {
+export async function remplacerParSauvegarde(db: BaseSauvegarde, s: Sauvegarde, acces: Acces | null = null): Promise<boolean> {
   const attente = dossierRestauration();
   try {
     if (attente.exists) attente.delete();
@@ -80,7 +109,7 @@ export async function remplacerParSauvegarde(db: BaseSauvegarde, s: Sauvegarde):
       photo.create();
       await photo.write(contenu, { encoding: 'base64' });
     }
-    await remplacerTout(db, s.articles, s.releves);
+    await remplacerTout(db, s.articles, s.releves, s.mesures, s.references);
   } catch {
     try {
       if (attente.exists) attente.delete();
@@ -90,6 +119,13 @@ export async function remplacerParSauvegarde(db: BaseSauvegarde, s: Sauvegarde):
     return false;
   }
   new File(attente, MARQUE_PRETE).create();
+  // Jeton et adresse d'une sauvegarde chiffrée : remis dans le coffre une fois les données en place.
+  try {
+    if (acces?.adresse) await enregistrerAdresse(acces.adresse);
+    if (acces?.jeton) await enregistrerJeton(acces.jeton);
+  } catch {
+    // Les données sont restaurées ; le jeton se ressaisit dans les Réglages.
+  }
   // Les brouillons ont été effacés avec les données remplacées : leurs photos aussi.
   effacerToutesLesPhotosBrouillons();
   terminerRestauration();

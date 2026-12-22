@@ -17,7 +17,7 @@ const MenuContexte = createContext<() => void>(() => {});
 export const useOuvrirMenu = () => useContext(MenuContexte);
 
 /**
- * Menu qui glisse depuis la gauche : Wishlist, Vestiaire, Réglages (DESIGN.md, « Menu »).
+ * Menu qui glisse depuis la gauche : Wishlist, Vestiaire, Mes mesures, Réglages (DESIGN.md, « Menu »).
  * Il entoure les onglets ; chaque onglet l'ouvre avec `useOuvrirMenu()`.
  */
 export function MenuLateral({ children }: { children: ReactNode }) {
@@ -51,6 +51,7 @@ export function MenuLateral({ children }: { children: ReactNode }) {
     () => [
       { libelle: texts.ecrans.wishlist, actif: chemin === '/', aller: () => router.navigate('/') },
       { libelle: texts.ecrans.vestiaire, actif: chemin === '/vestiaire', aller: () => router.navigate('/vestiaire') },
+      { libelle: texts.ecrans.mesures, actif: false, aller: () => router.push('/mesures') },
       { libelle: texts.ecrans.reglages, actif: false, aller: () => router.push('/reglages') },
     ],
     [chemin],

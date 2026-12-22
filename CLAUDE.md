@@ -27,7 +27,7 @@
 - L'adresse du relais n'est pas un secret : elle peut figurer dans `settings.ts`.
 - Aucune vraie donnée de ma wishlist dans le dépôt (exports, captures, logs). Les tests utilisent uniquement des **données fictives** rangées dans `src/domain/__fixtures__/` et `relay/test/fixtures/`.
 - Pas de SDK d'analytics, de suivi des plantages ni de publicité.
-- Sauvegarde uniquement par export manuel d'un fichier, déclenché par l'utilisateur (lot 3, étape 11) ; jamais de jeton ni d'identifiant d'installation dedans.
+- Sauvegarde uniquement par export manuel d'un fichier, déclenché par l'utilisateur (lot 3, étape 11) ; jamais d'identifiant d'installation dedans. Le jeton et l'adresse du relais n'y entrent que dans une **sauvegarde chiffrée** (mot de passe de l'utilisateur, AES-256-GCM, 1.3.2) ; sans mot de passe, le fichier n'en contient aucun.
 
 ## Relais Cloudflare
 - Les clés d'API (IA, SerpApi) sont des secrets Cloudflare (`wrangler secret put`), jamais dans `wrangler.toml` ni dans le code.
@@ -35,6 +35,7 @@
 - Le relais refuse toute requête sans jeton valide (en-tête `Authorization`) et limite le débit à 30 requêtes par minute.
 - `/extract` n'accepte que des URL `https` publiques (pas d'adresse IP locale ou privée).
 - Le relais ne conserve **aucune donnée personnelle** (depuis le lot 4, étape 2). Il garde les installations (empreintes des jetons) et les compteurs de quota, et un **catalogue anonyme** dans Cloudflare D1 (produits, prix observés, résultats de recherche, aux durées de `relay/src/settings.ts`). Jamais dans le catalogue : identifiant d'installation, jeton, adresse IP, lien entre une recherche et la personne qui l'a faite, photo (seulement son empreinte SHA-256, comme clé), copie d'image de boutique (seulement son adresse). Photos pour Google Lens : dépôt temporaire dans Cloudflare R2, supprimé juste après la recherche.
+- `POST /v1/guide-tailles` (lot 5) ne reçoit que l'image d'un guide des tailles de boutique et le nom d'une famille de mesures ; il ne garde ni l'image ni le résultat (ni catalogue, ni D1, ni R2). Jamais les mesures, la taille ou les références de l'utilisateur. `POST /v1/mesures-page` (1.3.1) ne reçoit que l'adresse d'une page et la famille, lit un tableau de tailles sans IA et ne garde rien.
 - Ne jamais créer ni modifier toi-même un secret Cloudflare : donner la commande exacte à l'utilisateur.
 
 ## Règles de l'app
@@ -108,8 +109,15 @@ Une étape = une branche, validée sur l'APK de développement ; **un seul APK d
 3. Brouillons : gardés au fil de la saisie, question en quittant, reprise dans la feuille d'ajout (10 au plus, 30 jours) ; migration 5 (table `brouillon`), absents de la sauvegarde `.closeta` (version 4 gardée), effacés par une restauration. **Terminée, fusionnée via la PR #46** : brouillon enregistré au fil de la saisie (photos dans `brouillons/`), « Garder le brouillon / Effacer » en quittant, section « BROUILLONS · N » de la feuille d'ajout (reprendre, effacer), ménage au démarrage, migration 5, sauvegarde inchangée (version 4), effacés par une restauration.
 4. Production : vérifications complètes, version 1.2.0, APK publié en release `v1.2.0`, test unique par l'utilisateur. **Terminée, fusionnée via la PR #47** : vérifications complètes, aucun secret ajouté, version 1.2.0, APK de production publié en release `v1.2.0`.
 
+## Découpage en étapes (lot 5 : Bien tailler)
+Une étape = une branche, validée sur l'APK de développement ; **un seul APK de production testé**, à l'étape 4 (version 1.3.0, même exception de fusion qu'au lot 3). Une seule piste, étapes dans l'ordre. Détail et décisions validées le 21 décembre 2026 : docs/SPEC.md, « Lot 5 — Bien tailler ». Les mesures et références restent sur le téléphone (jamais envoyées au relais ni au catalogue) ; une mesure non publiée est « inconnue », jamais devinée.
+1. Mes mesures et références : migration 6 (tables `mesure` et `reference`), « Définir comme ma référence » sur la fiche du Vestiaire, écran « Mes mesures » (menu), sauvegarde `.closeta` en version 5.
+2. Mesures d'un article et écart : saisie à la main des mesures de la boutique (Wishlist), écart par mesure et phrase de synthèse par rapport à la référence de la catégorie.
+3. Lecture d'un guide des tailles par l'IA (facultative) : route `POST /v1/guide-tailles`, photo du guide seule envoyée, résultat vérifié par l'utilisateur, jamais bloquant ; 20 lectures par installation et par mois.
+4. Production : vérifications complètes, version 1.3.0, APK publié en release `v1.3.0`, mise à jour de la confidentialité, test unique par l'utilisateur.
+
 ## Lots suivants
-Lots 5 à 7 (bien tailler, plan d'achat, style) : voir [docs/ROADMAP.md](docs/ROADMAP.md). Chaque lot sera détaillé dans docs/SPEC.md avant son développement. Architecture, coûts et passage à plusieurs utilisateurs : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), à lire avant toute évolution du relais.
+Lots 6 et 7 (plan d'achat, style) : voir [docs/ROADMAP.md](docs/ROADMAP.md). Chaque lot sera détaillé dans docs/SPEC.md avant son développement. Architecture, coûts et passage à plusieurs utilisateurs : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), à lire avant toute évolution du relais.
 
 Tenir ces listes à jour : marquer chaque étape « terminée, fusionnée via la PR #n » avec une ligne de résumé.
 
