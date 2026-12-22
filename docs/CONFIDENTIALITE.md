@@ -270,3 +270,7 @@ Consultées le 24 novembre 2026 (en plus du code) :
 - Cloudflare, Workers AI, utilisation des données : https://developers.cloudflare.com/workers-ai/platform/privacy/
 - Google, ML Kit, informations pour la section « Sécurité des données » : https://developers.google.com/ml-kit/android-data-disclosure
 - SerpApi, documents juridiques (non consultables depuis la session de rédaction) : https://serpapi.com/legal
+
+
+## Sauvegarde chiffrée (1.3.2)
+Si tu choisis « avec mot de passe », le fichier de sauvegarde est chiffré (AES-256) par un mot de passe que tu choisis et qui n'est jamais enregistré. Il contient alors aussi ton jeton et l'adresse du relais. Sans le mot de passe, personne (toi compris) ne peut le lire. Sans mot de passe, le fichier ne contient ni jeton ni adresse.

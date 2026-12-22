@@ -27,7 +27,7 @@
 - L'adresse du relais n'est pas un secret : elle peut figurer dans `settings.ts`.
 - Aucune vraie donnée de ma wishlist dans le dépôt (exports, captures, logs). Les tests utilisent uniquement des **données fictives** rangées dans `src/domain/__fixtures__/` et `relay/test/fixtures/`.
 - Pas de SDK d'analytics, de suivi des plantages ni de publicité.
-- Sauvegarde uniquement par export manuel d'un fichier, déclenché par l'utilisateur (lot 3, étape 11) ; jamais de jeton ni d'identifiant d'installation dedans.
+- Sauvegarde uniquement par export manuel d'un fichier, déclenché par l'utilisateur (lot 3, étape 11) ; jamais d'identifiant d'installation dedans. Le jeton et l'adresse du relais n'y entrent que dans une **sauvegarde chiffrée** (mot de passe de l'utilisateur, AES-256-GCM, 1.3.2) ; sans mot de passe, le fichier n'en contient aucun.
 
 ## Relais Cloudflare
 - Les clés d'API (IA, SerpApi) sont des secrets Cloudflare (`wrangler secret put`), jamais dans `wrangler.toml` ni dans le code.

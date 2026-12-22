@@ -103,5 +103,7 @@ export const settings = {
     typeMime: 'application/json',
     /** Dossier (dans le stockage de l'app) où les photos restaurées attendent la fin du remplacement. */
     dossierRestauration: 'images-restauration',
+    /** Sauvegarde chiffrée : scrypt (N = 2^14, mémoire ~16 Mo), mot de passe d'au moins 8 caractères. */
+    chiffrement: { n: 16384, r: 8, p: 1, motDePasseMin: 8 },
   },
 } as const;
