@@ -123,6 +123,7 @@ export function SectionMesuresArticle({ article }: { article: Article }) {
             <LectureGuide
               famille={famille}
               taille={article.taille}
+              lien={article.urlBoutique}
               onPropose={(proposees) => {
                 setSaisies(proposees);
                 setInvalides([]);

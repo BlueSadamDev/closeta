@@ -773,4 +773,8 @@ Aucune nouvelle dépendance, aucune nouvelle permission Android (appareil photo 
 
 ### Hors lot 5
 
-Mesures du corps et recommandation de taille à partir d'un tableau « corps », plusieurs références par catégorie, conversion des pouces, tableau de plusieurs tailles gardé sur la pièce, lecture automatique de la page de la boutique, mesures partagées dans le catalogue, saisie des mesures dans le formulaire d'ajout, comparaison avec une pièce autre que la référence, alerte « taille épuisée mais voisine disponible ».
+Mesures du corps et recommandation de taille à partir d'un tableau « corps », plusieurs références par catégorie, conversion des pouces, tableau de plusieurs tailles gardé sur la pièce, mesures partagées dans le catalogue, saisie des mesures dans le formulaire d'ajout, comparaison avec une pièce autre que la référence, alerte « taille épuisée mais voisine disponible ».
+
+### Lot 5, retours d'usage (22 décembre 2026)
+- « Mes mesures » propose les pièces du Vestiaire à mesurer (choix d'une pièce, puis saisie des dimensions).
+- Fiche Wishlist : bouton « Lire sur la page de la boutique » : le relais (`POST /v1/mesures-page`, sans IA, rien de gardé) cherche un tableau de tailles dans la page ; les mesures de la taille de la pièce remplissent les champs, que l'utilisateur vérifie. Page sans tableau lisible : « À compléter », saisie à la main.

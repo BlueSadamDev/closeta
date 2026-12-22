@@ -35,7 +35,7 @@
 - Le relais refuse toute requête sans jeton valide (en-tête `Authorization`) et limite le débit à 30 requêtes par minute.
 - `/extract` n'accepte que des URL `https` publiques (pas d'adresse IP locale ou privée).
 - Le relais ne conserve **aucune donnée personnelle** (depuis le lot 4, étape 2). Il garde les installations (empreintes des jetons) et les compteurs de quota, et un **catalogue anonyme** dans Cloudflare D1 (produits, prix observés, résultats de recherche, aux durées de `relay/src/settings.ts`). Jamais dans le catalogue : identifiant d'installation, jeton, adresse IP, lien entre une recherche et la personne qui l'a faite, photo (seulement son empreinte SHA-256, comme clé), copie d'image de boutique (seulement son adresse). Photos pour Google Lens : dépôt temporaire dans Cloudflare R2, supprimé juste après la recherche.
-- `POST /v1/guide-tailles` (lot 5) ne reçoit que l'image d'un guide des tailles de boutique et le nom d'une famille de mesures ; il ne garde ni l'image ni le résultat (ni catalogue, ni D1, ni R2). Jamais les mesures, la taille ou les références de l'utilisateur.
+- `POST /v1/guide-tailles` (lot 5) ne reçoit que l'image d'un guide des tailles de boutique et le nom d'une famille de mesures ; il ne garde ni l'image ni le résultat (ni catalogue, ni D1, ni R2). Jamais les mesures, la taille ou les références de l'utilisateur. `POST /v1/mesures-page` (1.3.1) ne reçoit que l'adresse d'une page et la famille, lit un tableau de tailles sans IA et ne garde rien.
 - Ne jamais créer ni modifier toi-même un secret Cloudflare : donner la commande exacte à l'utilisateur.
 
 ## Règles de l'app

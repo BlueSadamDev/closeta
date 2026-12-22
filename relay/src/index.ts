@@ -2,6 +2,7 @@ import { chercherAlternatives, DemandeInvalide, lireDemande } from './alternativ
 import { adresseCatalogue, type BaseD1, Catalogue } from './catalogue';
 import { extraireAvecTailles } from './extract';
 import { fournisseurRecherche } from './fournisseur';
+import { lireTableauxTailles } from './tableaux';
 import { estFamilleGuide, LectureIndisponible, lireGuideTailles } from './guide';
 import type { IA } from './ia';
 import { lireGenre, type Genre } from './genre';
@@ -314,6 +315,32 @@ async function routeGuideTailles(requete: Request, env: Env, installation: Insta
 }
 
 /**
+ * POST /mesures-page {url, famille} : cherche un tableau de tailles dans la page de la boutique (sans IA).
+ * Rien n'est gardé (ni catalogue, ni D1) ; la page est toujours relue. Tableau absent : liste vide.
+ */
+async function routeMesuresPage(requete: Request, env: Env): Promise<Response> {
+  void env;
+  let corps: unknown;
+  try {
+    corps = await requete.json();
+  } catch {
+    return erreur('requete_invalide', 400);
+  }
+  const url = urlPublique((corps as { url?: unknown } | null)?.url);
+  if (!url) return erreur('url_refusee', 400);
+  const famille = (corps as { famille?: unknown }).famille;
+  if (!estFamilleGuide(famille)) return erreur('requete_invalide', 400);
+  let page: { html: string; url: URL } | null;
+  try {
+    page = await lirePage(url);
+  } catch {
+    page = null;
+  }
+  if (!page) return erreur('page_illisible', 502);
+  return json(lireTableauxTailles(page.html, famille));
+}
+
+/**
  * GET /photo/<id> : la photo déposée le temps de la recherche, lue par Google Lens.
  * Sans jeton (Lens ne peut pas en envoyer) : l'identifiant de 64 caractères aléatoires est impossible
  * à deviner, et la photo est supprimée dès la fin de la recherche.
@@ -468,7 +495,7 @@ async function routeVersion(env: Env): Promise<Response> {
 }
 
 /** Routes de l'app ; servies sous /v1/…, les adresses sans préfixe restent des alias pour les anciens APK. */
-const ROUTES_APP = ['POST /extract', 'POST /identify', 'POST /alternatives', 'POST /guide-tailles', 'GET /quota', 'GET /version'];
+const ROUTES_APP = ['POST /extract', 'POST /identify', 'POST /alternatives', 'POST /guide-tailles', 'POST /mesures-page', 'GET /quota', 'GET /version'];
 
 /** Durable Object du compteur SerpApi : la classe doit être exportée par le Worker. */
 export { Quota } from './quotaObjet';
@@ -559,5 +586,6 @@ async function traiter(requete: Request, env: Env): Promise<Response> {
   if (chemin === '/alternatives') return routeAlternatives(requete, env, installation);
   if (chemin === '/identify') return routeIdentify(requete, env, installation);
   if (chemin === '/guide-tailles') return routeGuideTailles(requete, env, installation);
+  if (chemin === '/mesures-page') return routeMesuresPage(requete, env);
   return routeExtract(requete, env);
 }

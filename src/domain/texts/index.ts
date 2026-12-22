@@ -142,6 +142,9 @@ export const texts = {
     },
     /** Lecture facultative d'un guide des tailles par l'IA (docs/SPEC.md, « Lot 5 », « Étape 3 »). */
     guide: {
+      pageBouton: 'Lire sur la page de la boutique',
+      pageLecture: 'On lit la page…',
+      pageAucune: 'La page ne publie aucun tableau lisible. *Saisis les mesures* à la main.',
       titre: 'Guide des tailles',
       conseil: 'Photographie le tableau de la boutique, sans personne. *L’IA propose*, tu vérifies.',
       prendre: 'Prendre une photo',

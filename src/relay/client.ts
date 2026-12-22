@@ -185,6 +185,30 @@ export async function lireGuideTailles(photo: string, famille: Famille, jeton: s
 }
 
 /**
+ * Cherche un tableau de tailles dans la page de la boutique (relais /mesures-page, sans IA, rien n'est gardé).
+ * Seuls l'adresse de la page et le nom de la famille partent. Ne lève jamais d'exception.
+ */
+export async function lireMesuresPage(lien: string, famille: Famille, jeton: string): Promise<ResultatGuide> {
+  if (!jeton) return { ok: false, raison: 'jeton_absent' };
+  const arret = new AbortController();
+  const minuteur = setTimeout(() => arret.abort(), settings.relayTimeoutMs);
+  try {
+    const reponse = await fetch(await adresse('/mesures-page'), {
+      method: 'POST',
+      headers: entetesRelais(await identite(jeton), { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ url: lien, famille }),
+      signal: arret.signal,
+    });
+    const corps: unknown = await reponse.json().catch(() => null);
+    return lireReponseGuide(reponse.status, corps, famille);
+  } catch {
+    return lireReponseGuide(null, null, famille);
+  } finally {
+    clearTimeout(minuteur);
+  }
+}
+
+/**
  * Demande au relais /alternatives des pièces qui ressemblent à `article`.
  * `photo` : la photo du téléphone en base64 (JPEG), utile seulement si la pièce n'a pas d'image de boutique.
  * Ne lève jamais d'exception : un échec est renvoyé comme résultat.

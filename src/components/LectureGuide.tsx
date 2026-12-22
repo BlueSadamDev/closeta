@@ -6,7 +6,7 @@ import type { Famille, NomMesure } from '@/domain/mesures';
 import { settings } from '@/domain/settings';
 import { texts } from '@/domain/texts';
 import { prendrePhoto, type SourcePhoto } from '@/photo/prise';
-import { lireGuideTailles } from '@/relay/client';
+import { lireGuideTailles, lireMesuresPage } from '@/relay/client';
 import { lireJeton } from '@/relay/jeton';
 import { colors, fonts, type } from '@/theme';
 
@@ -19,7 +19,7 @@ const t = texts.mesures.guide;
 
 type Etat =
   | { etape: 'repos' }
-  | { etape: 'lecture' }
+  | { etape: 'lecture'; page?: boolean }
   | { etape: 'message'; message: string }
   | { etape: 'lu'; tailles: LigneGuide[]; choisie: string | null };
 
@@ -31,11 +31,14 @@ type Etat =
 export function LectureGuide({
   famille,
   taille,
+  lien,
   onPropose,
 }: {
   famille: Famille;
   /** Taille de la pièce, pour présélectionner sa ligne. */
   taille: string | null;
+  /** Page de la boutique, si la pièce en a une : on y cherche d'abord un tableau de tailles. */
+  lien?: string | null;
   onPropose: (saisies: Partial<Record<NomMesure, string>>) => void;
 }) {
   const [etat, setEtat] = useState<Etat>({ etape: 'repos' });
@@ -64,10 +67,20 @@ export function LectureGuide({
       return;
     }
     setEtat({ etape: 'lecture' });
-    const resultat = await lireGuideTailles(prise.uri, famille, await lireJeton());
+    suite(await lireGuideTailles(prise.uri, famille, await lireJeton()), numero);
+  };
+
+  const lirePage = async () => {
+    if (!lien) return;
+    const numero = ++lecture.current;
+    setEtat({ etape: 'lecture', page: true });
+    suite(await lireMesuresPage(lien, famille, await lireJeton()), numero, true);
+  };
+
+  const suite = (resultat: Awaited<ReturnType<typeof lireGuideTailles>>, numero: number, page = false) => {
     if (numero !== lecture.current) return;
     if (!resultat.ok) return setEtat({ etape: 'message', message: t.echecs[resultat.raison] });
-    if (resultat.tailles.length === 0) return setEtat({ etape: 'message', message: t.aucune });
+    if (resultat.tailles.length === 0) return setEtat({ etape: 'message', message: page ? t.pageAucune : t.aucune });
     const ligne = ligneDeLaTaille(resultat.tailles, taille);
     if (ligne) appliquer(ligne, resultat.tailles);
     else setEtat({ etape: 'lu', tailles: resultat.tailles, choisie: null });
@@ -78,9 +91,10 @@ export function LectureGuide({
       <Etiquette>{t.titre}</Etiquette>
       <RichText style={[type.body, styles.discret]}>{t.conseil}</RichText>
       {etat.etape === 'lecture' ? (
-        <Text style={styles.chargement}>{t.lecture}</Text>
+        <Text style={styles.chargement}>{etat.page ? t.pageLecture : t.lecture}</Text>
       ) : (
         <View style={styles.boutons}>
+          {lien ? <Bouton libelle={t.pageBouton} variante="secondaire" onPress={lirePage} /> : null}
           <Bouton libelle={t.prendre} variante="secondaire" onPress={() => lire('camera')} />
           <Bouton libelle={t.choisir} variante="secondaire" onPress={() => lire('galerie')} />
         </View>

@@ -25,7 +25,7 @@ const MODELES: [RegExp, string][] = [
   [/^\/v1\/admin\/invitations\/[^/]+$/, '/v1/admin/invitations/:id'],
 ];
 const ROUTES_CONNUES = [
-  '/extract', '/identify', '/alternatives', '/guide-tailles', '/quota', '/version',
+  '/extract', '/identify', '/alternatives', '/guide-tailles', '/mesures-page', '/quota', '/version',
   '/admin/installations', '/admin/invitations', '/admin/etat', '/invitations/utiliser',
 ];
 
