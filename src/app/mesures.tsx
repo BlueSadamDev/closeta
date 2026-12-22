@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Bouton } from '@/components/Bouton';
@@ -11,13 +11,14 @@ import { Etiquette } from '@/components/Etiquette';
 import { LignesMesures } from '@/components/LignesMesures';
 import { PhotoArticle } from '@/components/PhotoArticle';
 import { RichText } from '@/components/RichText';
-import { lireArticle } from '@/db/articles';
+import { lireArticle, lireVestiaire } from '@/db/articles';
 import { lireMesures, lireReferences, retirerReference } from '@/db/mesures';
 import type { Article } from '@/domain/article';
 import { familleDe, mesuresDeLaFamille, type Famille, type Mesures } from '@/domain/mesures';
 import { texts } from '@/domain/texts';
 import { colors, spacing, type } from '@/theme';
 
+type Candidate = { article: Article };
 type Ligne = { categorie: string; article: Article; famille: Famille; mesures: Mesures };
 
 /**
@@ -28,6 +29,7 @@ export default function MesMesures() {
   const db = useSQLiteContext();
   // null = en cours de lecture.
   const [lignes, setLignes] = useState<Ligne[] | null>(null);
+  const [candidates, setCandidates] = useState<Candidate[]>([]);
 
   const charger = useCallback(() => {
     let actif = true;
@@ -41,7 +43,12 @@ export default function MesMesures() {
       }
       // Même ordre que l'affichage de la catégorie : alphabétique.
       resultat.sort((a, b) => (a.article.categorie ?? '').localeCompare(b.article.categorie ?? '', 'fr'));
-      if (actif) setLignes(resultat);
+      const prises = new Set(resultat.map((r) => r.article.id));
+      const autres = (await lireVestiaire(db)).filter((a) => !prises.has(a.id) && familleDe(a.type, a.categorie) !== null);
+      if (actif) {
+        setLignes(resultat);
+        setCandidates(autres.map((article) => ({ article })));
+      }
     })();
     return () => {
       actif = false;
@@ -96,6 +103,29 @@ export default function MesMesures() {
             </View>
           </View>
         ))}
+
+        {lignes !== null ? (
+          <View style={styles.bloc}>
+            <Etiquette>{texts.mesures.ajouterTitre}</Etiquette>
+            {candidates.length === 0 ? <RichText style={type.body}>{texts.mesures.ajouterAucune}</RichText> : null}
+            {candidates.map((c) => (
+              <Pressable
+                key={c.article.id}
+                accessibilityRole="button"
+                onPress={() => router.push(`/reference?id=${c.article.id}`)}
+                style={styles.entetePiece}
+              >
+                <PhotoArticle article={c.article} hauteur={64} tailleLettre={24} style={styles.miniature} />
+                <View style={styles.titrePiece}>
+                  <Etiquette>{c.article.categorie ?? ''}</Etiquette>
+                  <Text style={[type.gridName, { color: colors.ink }]} numberOfLines={2}>
+                    {c.article.nom}
+                  </Text>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -111,6 +141,7 @@ const styles = StyleSheet.create({
   bloc: { marginTop: 36, gap: 14 },
   entetePiece: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
   vignette: { width: 72 },
+  miniature: { width: 48 },
   titrePiece: { flex: 1, gap: 4 },
   boutons: { gap: 12 },
 });

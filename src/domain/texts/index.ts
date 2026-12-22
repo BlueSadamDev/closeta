@@ -89,7 +89,9 @@ export const texts = {
     surTitre: 'MES RÉFÉRENCES',
     /** Une pièce du Vestiaire par catégorie ; les mesures sont prises à plat, en centimètres. */
     intro: 'Une pièce que tu portes bien par catégorie. *Mesure-la à plat*, en centimètres.',
-    vide: 'Aucune référence pour l’instant. *Ouvre une pièce du Vestiaire* et choisis-la comme référence.',
+    vide: 'Aucune référence pour l’instant. *Choisis une pièce de ton Vestiaire* ci-dessous.',
+    ajouterTitre: 'CHOISIR UNE PIÈCE',
+    ajouterAucune: 'Aucune autre pièce du Vestiaire n’a de catégorie à mesurer.',
     noms: {
       poitrine: 'Poitrine',
       epaules: 'Épaules',
